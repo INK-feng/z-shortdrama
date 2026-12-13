@@ -1,0 +1,40 @@
+{
+  "name": "@local/z-shortdrama",
+  "version": "0.6.0",
+  "type": "module",
+  "description": "DSH 短剧产线面板：七步产线 + 三个门，把设定卡、参考图、锚定图、剧本、分镜、正片帧、CLIP 串成一条线",
+  "license": "MIT",
+  "author": "INK-feng",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ink-feng/z-shortdrama.git"
+  },
+  "homepage": "https://github.com/ink-feng/z-shortdrama#readme",
+  "bugs": {
+    "url": "https://github.com/ink-feng/z-shortdrama/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "short-drama",
+    "aigc",
+    "midjourney",
+    "storyboard",
+    "clip"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "docs", "icon.svg", "skills", "README.md", "LICENSE"],
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  }
+}

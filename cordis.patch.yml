@@ -1,0 +1,4 @@
+- insert:
+    - id: z-shortdrama
+      name: '@local/z-shortdrama'
+      config: {}

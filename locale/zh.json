@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "幻想家AIGC",
+    "description": "把六个技能串成一条产线：角色档案（构思方案 → 设计表 → 档案）→ 出图（MJ 试感觉 / GPT 定标准答案）→ 四宫格 + 场景板 → 剧本 → 分镜 → CLIP 提示词。",
+    "detail": "docs/DETAIL.md"
+  }
+}

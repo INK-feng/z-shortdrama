@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Fantasist AIGC",
+    "description": "Chains six skills into one pipeline: character profile (concepts → design sheet → bio), image pass, four-grid plus scene plate, script handoff, storyboard, CLIP prompts.",
+    "detail": "docs/DETAIL.md"
+  }
+}
