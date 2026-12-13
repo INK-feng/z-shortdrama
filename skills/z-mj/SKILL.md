@@ -1,13 +1,13 @@
 ---
 name: z-mj
-description: "Z-MJ prompt writing system for cinematic first-pass image generation on Neo MJ (Midjourney v8.1 mirror, Chinese direct input supported). Use when the user needs Midjourney/MJ prompts, Neo站出图, first-pass scene plates, posters, VFX, city establishing shots, or any MJ提示词编写 with 元启录-style one-paragraph five-section structure, practical-set anchors, mood recipe cards, and master DP references. Outputs Chinese direct-input + English dual versions. Pipeline 3.0 station one (MJ first pass → GPT stabilization). Character four-grid sheets and GPT image stabilization both go to z-gpt."
+description: "Z-MJ prompt writing system for cinematic first-pass image generation on Midjourney (V8.2 default, V8.1 still selectable; Chinese direct input supported). Use when the user needs Midjourney/MJ prompts, first-pass scene plates, posters, VFX, city establishing shots, or any MJ提示词编写 with 元启录-style one-paragraph five-section structure, practical-set anchors, mood recipe cards, and master DP references. Outputs Chinese direct-input + English dual versions. Pipeline 3.0 station one (MJ first pass → GPT stabilization). Character four-grid sheets and GPT image stabilization both go to z-gpt."
 ---
 
 # Z-MJ — MJ提示词系统
 
 ## 定位
 
-Z-MJ是产线3.0的第一站：用MJ（Neo站，v8.1，支持中文直输）出**第一版构图、光影、氛围骨架**。
+Z-MJ是产线3.0的第一站：用MJ（**V8.2 已是默认版本**，V8.1 仍可选；支持中文直输）出**第一版构图、光影、氛围骨架**。
 
 产线3.0全链：
 1. **MJ第一版**（本skill）：构图骨架+摄影美学，吃MJ「像摄影师一样理解光」的天花板
@@ -157,20 +157,73 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 
 | 类型 | 参数 |
 |---|---|
-| 空镜（无人物） | `--ar 21:9 --v 8.1 --style raw --preview` |
-| 有人物的常规场景（人群/森林/街道） | `--ar 21:9 --v 8.1 --style raw --s 100 --hd --preview` + `--no [英文连写]` |
-| 人物剧照 / 定妆 | `--ar 3:4 --v 8.1 --style raw --s 70 --preview` |
-| 海报竖版 | `--ar 3:4`（或 2:3 / 9:16）`--v 8.1 --style raw --preview` |
-| VFX高可控 | `--v 8.1 --style raw --s 35 --chaos 0 --hd --preview` |
-| VFX高美学 | `--v 8.1 --style raw --s 70`；变异探索 `--s 150 --chaos 0` |
+| 空镜（无人物） | `--ar 21:9 --style raw --preview` |
+| 有人物的常规场景（人群/森林/街道） | `--ar 21:9 --style raw --s 100 --hd --preview` + `--no [英文连写]` |
+| 人物剧照 / 定妆 | `--ar 3:4 --style raw --s 70 --preview` |
+| 海报竖版 | `--ar 3:4`（或 2:3 / 9:16）`--style raw --preview` |
+| VFX高可控 | `--style raw --s 35 --chaos 0 --hd --preview` |
+| VFX高美学 | `--style raw --s 70`；变异探索 `--s 150 --chaos 0` |
 
-**参数纪律**：统一写 `--style raw`（不用简写 `--raw`）、显式带 `--v 8.1`；空镜不加 `--s 100 --hd`。站点不认的写法以实测为准，并回写本表。
+**参数纪律**：统一写 `--style raw`（不用简写 `--raw`）；**不写 `--v`**——V8.2 已是默认，版本由平台选择器决定，写进提示词只占字符额度；只有要复跑旧版时才写 `--v 8.1`。空镜不加 `--s 100 --hd`。站点不认的写法以实测为准，并回写本表。
 
 ## 双版本输出规则
 
 每个画面输出两版，阿子现场择优：
-1. **中文直输版**：Neo站支持中文直接输入。复杂场景母版（建筑群/多人/长环境清单）优先中文长版——信息量大，中文处理不弱
+1. **中文直输版**：MJ 支持中文直输。复杂场景母版（建筑群/多人/长环境清单）优先中文长版——信息量大，中文处理不弱
 2. **英文版**：标准MJ语法。海报/VFX/标准场景优先英文短版——美学响应更稳
+
+### 英文长度纪律（官方 + 两篇现行指南）
+
+**官方 FAQ 只说两件事**（原文，出处：`midjourney/docs` 的 FAQ 数据文件，条目「What is the length limit for prompts?」）：
+
+> Different versions of Midjourney have different limits. The current model is much better at understanding prompts, similarly to natural language. You can type a single word, emoji or character but you can also input full sentences, it's up to you!
+> **When using long prompts, Version 8 may automatically shorten it to keep the important elements.**
+
+① 长度由你，官方不设建议值；② **V8 会自动截短，只保留重要元素**。官方没给任何数字。
+
+**两篇现行指南给的也不是数字，是密度标准：**
+
+| 来源 | 原话 |
+|---|---|
+| Genvizu《Midjourney 8.2 提示词怎么写》 | 「每个字段保留一两条真正重要的信息即可。提示词变长时，先删掉不影响验收标准的形容词，而不是继续堆同义词」；「长提示词里经常自相矛盾……只保留能在成图上验收的细节」 |
+| Midjourney.ing《V8.1 提示词技巧》 | 「多写可观察的细节，少写空泛的画质词」；示例全是 20–40 词一条；「每轮只改一个主要变量」 |
+
+### 所以英文这么写
+
+**按密度写，不按词数写。** 一条英文 = **一行到两行、20–40 词**（两篇指南的示例都是这个量级）。
+
+**但字符额度是硬的：提示词上限 1024 字符**（Genvizu 平台在 1023 字符处按词边界截断，超了丢的是尾巴）。所以英文按 **≤ 1000 字符**写，留余量；`--v`、`--style raw`、`--ar` 这些参数**全都吃这个额度**——这也是为什么没用的参数一个都不该写。
+
+七个字段，每个只留 1–2 条：
+
+```
+主体 → 动作/状态 → 构图 → 光线 → 材质 → 风格 → 参数
+```
+
+| 必留 | 必删 |
+|---|---|
+| 主体（谁 + 在干什么） | 空泛画质词：beautiful / masterpiece / 8k / stunning |
+| 构图（景别 + 视角 + 光学） | 看不见的形容词（"cinematic" 不如写 "anamorphic 35mm"） |
+| 光线（方向 + 软硬 + 光源） | 同义词重复（gorgeous / stunning / beautiful） |
+| 材质（1–2 个关键材质） | 自相矛盾的组合（极简 + 满装饰） |
+| 参数（一律放最后，不夹在中间） | 照中文全文逐句翻译 |
+
+**中文能铺到 900 字符，英文铺到 40 词就够。** 英文不是翻译，是浓缩——中文承担信息量，英文承担「一句话说清这张图」。
+
+> 自检三问：
+> 1. 有没有一句是「画面里看不见的」？删掉。
+> 2. 有没有两个要求打架？删一个。
+> 3. 如果 V8 只保留前一半，画面还成不成立？不成立就把关键项往前挪。
+
+### Genvizu 8.2 FAQ 的四条硬规矩（照做）
+
+| 问题 | 官方/指南回答 | 我们要怎么做 |
+|---|---|---|
+| 需要写 `--v 8.2` 吗？ | **不需要。** V8.2 已是默认版本，版本由平台选择器决定；写进提示词**只白占 1024 字符的额度** | 参数行**不写 `--v`**；只有复跑旧版才写 `--v 8.1` |
+| 用中文还是英文？ | 中文适合整理创意；**涉及摄影、材质、工艺、镜头术语时英文术语更稳**。稳妥流程：中文写清需求 → 转成简洁英文 → **人工核对数量/方向/颜色/参数** | 输出顺序固定：**中文全量版 → 英文浓缩版 → 末尾附一行核对清单**（数量、朝向、颜色、参数） |
+| 为什么细节越多反而更差？ | **长提示词里经常自相矛盾**（既要"极简留白"又要"背景布满装饰"） | 排序固定：**主体 → 构图 → 光线 → 色彩**；同一句里不许出现互斥要求 |
+| 8.1 时期的提示词还能用吗？ | **能**，参数面没变，旧提示词照样解析；**变的是画面观感** | 换版本重跑时，**重新标定 `--stylize`、复测风格码**，不要直接沿用旧数值 |
+
 
 ## 批量抽卡工作流
 
@@ -193,6 +246,9 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 
 ## Changelog
 
+- v3.5 (1214)：补上硬件数字——**提示词上限 1024 字符**（1023 处按词边界截断），英文按 ≤1000 字符写；参数同样吃这个额度，故不写 `--v`。
+- v3.4 (1214)：①参数矩阵与纪律**去掉 `--v`**——V8.2 已是默认，版本由平台选择器决定，写进提示词只占额度；②新增「Genvizu 8.2 FAQ 的四条硬规矩」：不写 --v / 中文写清再转简洁英文并附核对清单 / 主体→构图→光→色排序且不许互斥 / 8.1 旧词可用但需重标 --stylize 与风格码。
+- v3.3 (1214)：①版本口径改成 **V8.2 已是默认、V8.1 仍可选**；②新增「英文长度纪律（官方 + 两篇现行指南）」，英文按「一行到两行、20–40 词」写，不设硬上限；③「Neo站」表述统一为「MJ 中文直输」。
 - v3.2 (1213)：前景层按片种分——场景/空镜建议写，人物特写/定妆可省，不再一律必须。
 - v3.1 (1213)：参数加回。恢复参数矩阵与参数纪律（统一 `--style raw` / `--v 8.1`），新增「人物剧照 / 定妆」一行；负向改为「正文优先，必要时加 `--no`」。
 - v3 (1213)：接缝修复 + 瘦身。①语境（片种/画幅/用哪几张卡）并入抽卡流程第0步，不单列；②新增「规则优先级」三条，解决片种间、规则与母版间的撞车；③三问强制接入第0步；④氛围词标明为「举例、非封闭清单」；⑤负空间标注 epic 例外；⑥删除全部参数内容（参数矩阵、参数纪律、母版参数行），本 skill 不再管参数；⑦yq2 降级为旧项目存档并加注；⑧删除「永恒黄昏」模块（他人项目专用，非通用）与 Neo 计费记录；⑨代称统一为「阿子」；⑩修正病句与笔误；⑪「看镜头」拆为两类——定妆/封面型可直视镜头，纪实抓拍型仍禁止。
