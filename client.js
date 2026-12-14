@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const PANEL_KEY = 'z-shortdrama'
 
     // 侧栏状态条的七个进度点
-    const PIP_STEPS = ['character', 'mj', 'gpt', 'script', 'board', 'frame', 'clip']
+    const PIP_STEPS = ['script', 'character', 'mj', 'gpt', 'frame', 'vfx', 'board', 'clip']
     const progress = { step: null, listeners: new Set() }
     function setProgress(id) {
       progress.step = id
@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
     }
 
     function setActiveProject(workspaceId, title, sessionId) {
+      if (activeWorkspaceId !== workspaceId) activeSessionId = null
       activeWorkspaceId = workspaceId || null
       activeProjectTitle = title || ''
       if (sessionId) activeSessionId = sessionId
@@ -112,11 +113,20 @@ window.__ModuleLoader__.load({
 
     const STEPS = [
       {
+        id: 'script',
+        no: '★',
+        name: '剧本',
+        skill: '你自己写',
+        desc: '剧本你自己写，写完丢回来',
+        label: '★ 剧本',
+        text: '',
+      },
+      {
         id: 'character',
         no: '①',
         name: '设定卡',
         skill: 'z-character',
-        desc: '把一句话的人物写成能拍的资产：构思方案 → 造型设计表 → 角色档案',
+        desc: '创建你的幻想角色',
         label: '① 设定卡',
         text: '执行 z-character。人物想法：',
       },
@@ -125,29 +135,29 @@ window.__ModuleLoader__.load({
         no: '②',
         name: '参考',
         skill: 'z-mj',
-        desc: 'MJ 定调：先把这个人的形象气质试出来，定住方向再往下走',
+        desc: '建立基础基调',
         label: '② 参考',
         text: '执行 z-mj',
         options: [
           {
             label: '角色剧照（参考图）',
-            desc: '给人物形象定调——一轮抽 3–4 版，挑气质最对的一版留下当参考',
+            desc: '确定人物形象与风格',
             send: '执行 z-mj：出角色剧照参考图（半身）',
           },
           {
             label: '电影感场景板',
-            desc: '试构图、看氛围（第一版骨架）——先看这个景对不对味，还没到定死阶段',
+            desc: '场景的设计风格。确定片子最终的光影、色调、质感。',
             send: '执行 z-mj：出电影感场景板',
           },
           {
-            label: '海报',
-            desc: '视频的封面 / 竖版宣传图——一张图说清这片子什么气质',
-            send: '执行 z-mj：出海报（竖版）',
+            label: '城市/建筑远景的空镜头',
+            desc: '给世界风格定调',
+            send: '执行 z-mj：出城市/建筑远景空镜头',
           },
           {
-            label: 'VFX 画面',
-            desc: '特效镜头预演——先看这个特效成不成立，再决定要不要做',
-            send: '执行 z-mj：出 VFX 画面',
+            label: '海报',
+            desc: '面向公众的视觉信号',
+            send: '执行 z-mj：出海报（竖版）',
           },
         ],
       },
@@ -156,71 +166,78 @@ window.__ModuleLoader__.load({
         no: '③',
         name: '锚定',
         skill: 'z-gpt',
-        desc: 'GPT 锚定：从头到脚把人定成基石，往后所有的图都从这儿长',
+        desc: '所有的基石',
         label: '③ 锚定',
         text: '执行 z-gpt',
         options: [
           {
-            label: '角色四宫格',
-            desc: '把这张脸定死：正面、侧面、无脸全身、背面四格——之后全片都认这一张',
-            send: '执行 z-gpt：出角色四宫格',
+            label: '人物四宫格',
+            desc: '锚定人像形象不变形',
+            send: '执行 z-gpt：出人物四宫格',
           },
           {
             label: '场景九宫格',
-            desc: '先把空间定住：同一个场景九个机位，看清它长什么样',
+            desc: '锚定场景空间方位与位置对应关系',
             send: '执行 z-gpt：出场景九宫格',
           },
           {
             label: '空场景板',
-            desc: '景的身份证——刻意不让人物入画，专门给后面的 CLIP 挂图用',
+            desc: '锚定空景底图（不许有人）',
             send: '执行 z-gpt：出空场景板',
           },
         ],
       },
       {
-        id: 'script',
-        no: '④',
-        name: '剧本',
-        skill: '你自己写',
-        desc: '这一步不归 AI——剧本你自己写，写完贴回来再走分镜',
-        label: '④ 剧本',
-        text: '',
-      },
-      {
-        id: 'board',
-        no: '⑤',
-        name: '分镜',
-        skill: 'z-director-plus',
-        desc: '把你的剧本翻译成镜头表：每一镜谁在哪、机位怎么摆、光从哪来。这张表是后面 CLIP 的原料，也是唯一能查「调度有没有跑偏」的东西',
-        label: '⑤ 分镜',
-        text: '执行 z-director-plus。剧本如下：',
-        options: [
-          {
-            label: '开始出分镜',
-            desc: '贴剧本 → 出一张完整镜头表（景别、机位、运镜、光位逐镜写死）',
-            send: '执行 z-director-plus。剧本如下：',
-            input: true,
-          },
-        ],
-      },
-      {
         id: 'frame',
-        no: '⑥',
+        no: '④',
         name: '正片帧',
         skill: 'z-gpt',
-        desc: '照着分镜一场一场落成正式画面：构图、光色、材质、防脏逐层过',
-        label: '⑥ 正片帧',
+        desc: '分镜落成成片画面',
+        label: '④ 正片帧',
         text: '执行 z-gpt（出静帧）',
         options: [
           {
             label: '按分镜出静帧',
-            desc: '拿分镜表 + 四宫格 + 场景板，一镜出一张正式画面',
+            desc: '拿着分镜、四宫格、场景板，一镜一张成片',
             send: '执行 z-gpt（出静帧）',
           },
           {
             label: '重绘 / 修图',
-            desc: '已有的图不够干净、材质不对、脸跑了——重画或局部修',
+            desc: '修脏、改材质、救跑脸',
             send: '执行 z-gpt（重绘修图）',
+          },
+        ],
+      },
+      {
+        id: 'vfx',
+        no: '⑤',
+        name: 'VFX特效',
+        skill: 'z-mj',
+        desc: '特效镜头预演',
+        label: '⑤ VFX特效',
+        text: '执行 z-mj：出 VFX 画面',
+        options: [
+          {
+            label: '特效镜头预演',
+            desc: '先看特效成不成立',
+            send: '执行 z-mj：出 VFX 画面',
+          },
+        ],
+      },
+      {
+        id: 'board',
+        no: '⑥',
+        name: '分镜',
+        skill: 'z-director-plus',
+        desc: '创建镜头调度',
+        label: '⑥ 分镜',
+        text: '执行 z-director-plus。剧本如下：',
+        options: [
+          {
+            label: '开始出分镜',
+            desc: '剧本拆成镜头表',
+            send: '执行 z-director-plus。剧本如下：',
+            input: true,
           },
         ],
       },
@@ -229,13 +246,13 @@ window.__ModuleLoader__.load({
         no: '⑦',
         name: 'CLIP',
         skill: 'z-sdv7',
-        desc: '把分镜表翻成能直接丢进即梦 / Seedance 的视频提示词，并做空间终审。进这一步前要齐三样：分镜表 + 四宫格 + 场景板',
+        desc: '导演拍摄的提示词',
         label: '⑦ CLIP',
         text: '执行 z-sdv7',
         options: [
           {
             label: '开始转 CLIP',
-            desc: '一镜一条提示词，写死景别机位运镜；出完做终审——不过不交',
+            desc: '分镜写成拍摄提示词',
             send: '执行 z-sdv7',
           },
         ],
@@ -245,17 +262,17 @@ window.__ModuleLoader__.load({
     const GATES = [
       {
         title: '从零开始',
-        hint: '从零设计：人设 → 参考图 → 锚定图 → 剧本 → 分镜调度 → CLIP',
+        hint: '从一句话开始：设定卡 → 参考 → 锚定',
         text: '执行 z-character',
       },
       {
         title: '项目筹备',
-        hint: '把手上资料发进来，先梳理成能用的设定，再看还缺什么',
+        hint: '把资料整理成能用的设定',
         text: '项目筹备：我把资料发你，帮我梳理成能用的设定。',
       },
       {
         title: '剧本拆解',
-        hint: '依据剧本整理的人物设定和场景文字设定。',
+        hint: '从剧本里扒出人物与场景',
         text: '剧本拆解：把剧本整理成人物设定和场景文字设定。',
       },
     ]
@@ -488,7 +505,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { style: { fontSize: 12, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)', marginBottom: 16 } },
-          '起个名字、选个位置。会在里面自动建三个文件夹，并注册成一个新工作区。',
+          '起个名字、挑个位置。我会在里面建好剧本、档案、资产、分镜、CLIP 这几个文件夹，之后东西都放这儿。',
         ),
         h(
           'div',
@@ -1385,7 +1402,7 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { style: { fontSize: 12, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)', marginBottom: 14 } },
-          '选一个已经存在的项目文件夹，把它登记成工作区并打开。',
+          '选一个现成的文件夹，把它当成项目接着用。',
         ),
         h(
           'div',
@@ -1747,7 +1764,7 @@ window.__ModuleLoader__.load({
       const hint =
         stage === 'ask'
           ? '有的话，我直接去项目的 剧本/ 文件夹里读。'
-          : '贴进对话里，或者放进项目的 剧本/ 文件夹，放好了再点 ④。'
+          : '贴进对话里，或者放进项目的 剧本/ 文件夹，放好了再点「★ 剧本」。'
 
       const card = h(
         'div',
@@ -2228,17 +2245,23 @@ window.__ModuleLoader__.load({
         if (props.closePanel) props.closePanel()
       }
 
-      const selectProject = async (w) => {
+      const selectProject = (w) => {
         setHint('')
-        if (!props.projectApi || !w) return
-        try {
-          const sid = await props.projectApi.connectWorkspace(w.workspaceId)
-          setActiveProject(w.workspaceId, w.title || w.path || '', sid)
-          setProjectLabel(activeProjectTitle)
-          setHint('已选中「' + activeProjectTitle + '」——选一个门或步骤开始。')
-        } catch (e) {
-          setHint('打开项目失败：' + (e && e.message ? e.message : String(e)))
-        }
+        if (!w) return
+        const title = w.title || w.path || ''
+        // 先记下选中：连不上会话也不该让界面退回「还没选项目」
+        setActiveProject(w.workspaceId, title, null)
+        setProjectLabel(activeProjectTitle)
+        setHint('已选中「' + title + '」')
+        if (!props.projectApi || !props.projectApi.connectWorkspace) return
+        props.projectApi
+          .connectWorkspace(w.workspaceId)
+          .then((sid) => {
+            if (activeWorkspaceId === w.workspaceId) setActiveProject(w.workspaceId, title, sid)
+          })
+          .catch((e) => {
+            setHint('已选中「' + title + '」，但会话没连上：' + (e && e.message ? e.message : String(e)))
+          })
       }
 
       const closeWithFade = React.useCallback(() => {
@@ -2256,11 +2279,11 @@ window.__ModuleLoader__.load({
         }
       }, [closeWithFade])
 
-      const startGate = (gate) => {
+      const startGate = async (gate) => {
         setHint('')
-        const sessionId = activeSessionId
+        const sessionId = await resolveActiveSession(props.projectApi)
         if (!sessionId) {
-          setHint('还没选项目。先新建或选一个项目，再点开始——否则技能会在当前会话的文件夹里找文件。')
+          setHint(activeWorkspaceId ? '这个项目的会话没连上，重新选一次项目试试。' : '还没选项目。先建一个或选一个，再点开始。')
           return
         }
         if (props.sendPrompt) props.sendPrompt(sessionId, gate.text)
@@ -2285,7 +2308,7 @@ window.__ModuleLoader__.load({
         // 项目可能只是「上次选过」，内存里没有会话：现连一个
         const sessionId = await resolveActiveSession(props.projectApi)
         if (!sessionId) {
-          setHint('还没选项目。先新建或选一个项目，再点开始——否则技能会在当前会话的文件夹里找文件。')
+          setHint(activeWorkspaceId ? '这个项目的会话没连上，重新选一次项目试试。' : '还没选项目。先建一个或选一个，再点开始。')
           return
         }
         // ① 需要先收人物想法
@@ -2393,7 +2416,7 @@ window.__ModuleLoader__.load({
                       {
                         type: 'button',
                         onClick: () => startStep(step),
-                        title: step.id === 'script' ? '回到对话，自己写剧本' : '把这一步的开场指令发到当前对话',
+                        title: step.id === 'script' ? '回到对话，自己写剧本' : '把这段发给 AI，让它接着做',
                         style: {
                           fontSize: 11,
                           lineHeight: '18px',
@@ -2514,7 +2537,7 @@ window.__ModuleLoader__.load({
                 h(
                   'span',
                   null,
-                  '还没选项目。技能找「剧本/」「设定卡/」时用的是当前会话的文件夹——先新建或选一个项目，再点下面的按钮，免得读到别处的文件。',
+                  '还没选项目。先新建或选一个——选完这页的按钮才能用。',
                 ),
               ),
           h(
