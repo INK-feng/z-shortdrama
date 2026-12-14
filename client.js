@@ -33,9 +33,60 @@ window.__ModuleLoader__.load({
     let openStepInputRequest = null
     // ③ 剧本：先问有没有剧本，有就去读文件夹
     let openScriptStepRequest = null
+    // 步骤的工作流选项弹窗（参考 / 锚定 / 分镜 / 正片帧 / CLIP）
+    let openChoiceStepRequest = null
     // 当前选中的项目：会话 id 和显示名（选项目时不跳转，发指令时才回到对话）
+    // 选过的项目要跨刷新保留，否则 Ctrl+R 后按钮又变回「没选项目」
     let activeSessionId = null
+    let activeWorkspaceId = null
     let activeProjectTitle = ''
+    const ACTIVE_KEY = 'z-shortdrama/active'
+
+    function loadActiveProject() {
+      try {
+        const raw = window.localStorage.getItem(ACTIVE_KEY)
+        if (!raw) return null
+        const v = JSON.parse(raw)
+        return v && v.workspaceId ? v : null
+      } catch (e) {
+        return null
+      }
+    }
+
+    function saveActiveProject(v) {
+      try {
+        if (v) window.localStorage.setItem(ACTIVE_KEY, JSON.stringify(v))
+        else window.localStorage.removeItem(ACTIVE_KEY)
+      } catch (e) {
+        /* 本地存储不可用时忽略 */
+      }
+    }
+
+    // 取当前项目的会话：内存里有就用，没有就用 workspaceId 现连一个
+    async function resolveActiveSession(api) {
+      if (activeSessionId) return activeSessionId
+      if (!activeWorkspaceId || !api || !api.connectWorkspace) return null
+      try {
+        const sid = await api.connectWorkspace(activeWorkspaceId)
+        activeSessionId = sid
+        return sid
+      } catch (e) {
+        return null
+      }
+    }
+
+    const storedActive = loadActiveProject()
+    if (storedActive) {
+      activeWorkspaceId = storedActive.workspaceId
+      activeProjectTitle = storedActive.title || ''
+    }
+
+    function setActiveProject(workspaceId, title, sessionId) {
+      activeWorkspaceId = workspaceId || null
+      activeProjectTitle = title || ''
+      if (sessionId) activeSessionId = sessionId
+      if (workspaceId) saveActiveProject({ workspaceId, title: activeProjectTitle })
+    }
 
     const CSS = [
       '@keyframes zs-label-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}',
@@ -65,7 +116,7 @@ window.__ModuleLoader__.load({
         no: '①',
         name: '设定卡',
         skill: 'z-character',
-        desc: '选择你的人物文字资产：构思方案、造型设计表、角色档案都在这一步生成',
+        desc: '把一句话的人物写成能拍的资产：构思方案 → 造型设计表 → 角色档案',
         label: '① 设定卡',
         text: '执行 z-character。人物想法：',
       },
@@ -74,9 +125,31 @@ window.__ModuleLoader__.load({
         no: '②',
         name: '参考',
         skill: 'z-mj',
-        desc: 'MJ 选角：寻找你心仪的她，是不是你心里的人儿',
+        desc: 'MJ 定调：先把这个人的形象气质试出来，定住方向再往下走',
         label: '② 参考',
         text: '执行 z-mj',
+        options: [
+          {
+            label: '角色剧照（参考图）',
+            desc: '给人物形象定调——一轮抽 3–4 版，挑气质最对的一版留下当参考',
+            send: '执行 z-mj：出角色剧照参考图（半身）',
+          },
+          {
+            label: '电影感场景板',
+            desc: '试构图、看氛围（第一版骨架）——先看这个景对不对味，还没到定死阶段',
+            send: '执行 z-mj：出电影感场景板',
+          },
+          {
+            label: '海报',
+            desc: '视频的封面 / 竖版宣传图——一张图说清这片子什么气质',
+            send: '执行 z-mj：出海报（竖版）',
+          },
+          {
+            label: 'VFX 画面',
+            desc: '特效镜头预演——先看这个特效成不成立，再决定要不要做',
+            send: '执行 z-mj：出 VFX 画面',
+          },
+        ],
       },
       {
         id: 'gpt',
@@ -86,13 +159,30 @@ window.__ModuleLoader__.load({
         desc: 'GPT 锚定：从头到脚把人定成基石，往后所有的图都从这儿长',
         label: '③ 锚定',
         text: '执行 z-gpt',
+        options: [
+          {
+            label: '角色四宫格',
+            desc: '把这张脸定死：正面、侧面、无脸全身、背面四格——之后全片都认这一张',
+            send: '执行 z-gpt：出角色四宫格',
+          },
+          {
+            label: '场景九宫格',
+            desc: '先把空间定住：同一个场景九个机位，看清它长什么样',
+            send: '执行 z-gpt：出场景九宫格',
+          },
+          {
+            label: '空场景板',
+            desc: '景的身份证——刻意不让人物入画，专门给后面的 CLIP 挂图用',
+            send: '执行 z-gpt：出空场景板',
+          },
+        ],
       },
       {
         id: 'script',
         no: '④',
         name: '剧本',
         skill: '你自己写',
-        desc: '你怎么写都可以，写完贴回来，接着往下走分镜',
+        desc: '这一步不归 AI——剧本你自己写，写完贴回来再走分镜',
         label: '④ 剧本',
         text: '',
       },
@@ -101,27 +191,54 @@ window.__ModuleLoader__.load({
         no: '⑤',
         name: '分镜',
         skill: 'z-director-plus',
-        desc: '为你的剧本编写专业的镜头调度：机位、景别、运镜、光位逐镜落定',
+        desc: '把你的剧本翻译成镜头表：每一镜谁在哪、机位怎么摆、光从哪来。这张表是后面 CLIP 的原料，也是唯一能查「调度有没有跑偏」的东西',
         label: '⑤ 分镜',
         text: '执行 z-director-plus。剧本如下：',
+        options: [
+          {
+            label: '开始出分镜',
+            desc: '贴剧本 → 出一张完整镜头表（景别、机位、运镜、光位逐镜写死）',
+            send: '执行 z-director-plus。剧本如下：',
+            input: true,
+          },
+        ],
       },
       {
         id: 'frame',
         no: '⑥',
         name: '正片帧',
         skill: 'z-gpt',
-        desc: '拿分镜 + 四宫格 + 场景板出静帧：构图、光色、材质、防脏，逐层过一遍',
+        desc: '照着分镜一场一场落成正式画面：构图、光色、材质、防脏逐层过',
         label: '⑥ 正片帧',
         text: '执行 z-gpt（出静帧）',
+        options: [
+          {
+            label: '按分镜出静帧',
+            desc: '拿分镜表 + 四宫格 + 场景板，一镜出一张正式画面',
+            send: '执行 z-gpt（出静帧）',
+          },
+          {
+            label: '重绘 / 修图',
+            desc: '已有的图不够干净、材质不对、脸跑了——重画或局部修',
+            send: '执行 z-gpt（重绘修图）',
+          },
+        ],
       },
       {
         id: 'clip',
         no: '⑦',
         name: 'CLIP',
         skill: 'z-sdv7',
-        desc: '把分镜转成拍摄用的 CLIP 提示词，并做空间终审。进这一步前，三样必须齐：分镜表 + 四宫格 + 场景板',
+        desc: '把分镜表翻成能直接丢进即梦 / Seedance 的视频提示词，并做空间终审。进这一步前要齐三样：分镜表 + 四宫格 + 场景板',
         label: '⑦ CLIP',
         text: '执行 z-sdv7',
+        options: [
+          {
+            label: '开始转 CLIP',
+            desc: '一镜一条提示词，写死景别机位运镜；出完做终审——不过不交',
+            send: '执行 z-sdv7',
+          },
+        ],
       },
     ]
 
@@ -317,8 +434,7 @@ window.__ModuleLoader__.load({
           rememberProject({ workspaceId: ws.workspaceId, path: ws.path || projectPath, title })
           // 不跳转对话：只把新项目的会话记住，等用户选门 / 选步骤再过去
           const sid = await api.connectWorkspace(ws.workspaceId)
-          activeSessionId = sid
-          activeProjectTitle = title
+          setActiveProject(ws.workspaceId, title, sid)
           props.onDone()
         } catch (e) {
           setError('创建失败：' + (e && e.message ? e.message : String(e)))
@@ -919,6 +1035,11 @@ window.__ModuleLoader__.load({
                 if (openScriptStepRequest) openScriptStepRequest()
                 return
               }
+              // 有工作流选项的步骤：先弹窗让人选具体做什么
+              if (step.options && openChoiceStepRequest) {
+                openChoiceStepRequest(step)
+                return
+              }
               // 收尾是「：」的步骤要先收一段料（人物想法 / 剧本）
               if (/：$/.test(step.text) && openStepInputRequest) {
                 openStepInputRequest(step)
@@ -941,14 +1062,17 @@ window.__ModuleLoader__.load({
       const [newProjectOpen, setNewProjectOpen] = React.useState(false)
       const [stepInput, setStepInput] = React.useState(null)
       const [scriptStep, setScriptStep] = React.useState(null)
+      const [choiceStep, setChoiceStep] = React.useState(null)
       React.useEffect(() => {
         openNewProjectRequest = () => setNewProjectOpen(true)
         openStepInputRequest = (step, onDone) => setStepInput({ step, onDone })
         openScriptStepRequest = (onDone) => setScriptStep({ onDone })
+        openChoiceStepRequest = (step, onDone) => setChoiceStep({ step, onDone })
         return () => {
           openNewProjectRequest = null
           openStepInputRequest = null
           openScriptStepRequest = null
+          openChoiceStepRequest = null
         }
       }, [])
       const current = useProgress()
@@ -1055,7 +1179,7 @@ window.__ModuleLoader__.load({
           : null,
       )
 
-      return newProjectOpen || stepInput || scriptStep
+      return newProjectOpen || stepInput || scriptStep || choiceStep
         ? h(
             React.Fragment,
             null,
@@ -1072,17 +1196,20 @@ window.__ModuleLoader__.load({
                   step: stepInput.step,
                   onClose: () => setStepInput(null),
                   onSubmit: (value) => {
-                    const sessionId = activeSessionId
                     const step = stepInput.step
                     const done = stepInput.onDone
                     setStepInput(null)
-                    if (!sessionId) {
-                      if (props.openPanel) props.openPanel(PANEL_KEY)
-                      return
+                    const send = (sid) => {
+                      if (props.sendPrompt) props.sendPrompt(sid, step.text + value)
+                      if (props.openSession) props.openSession(sid)
+                      if (done) done()
                     }
-                    if (props.sendPrompt) props.sendPrompt(sessionId, step.text + value)
-                    if (props.openSession) props.openSession(sessionId)
-                    if (done) done()
+                    if (activeSessionId) return send(activeSessionId)
+                    if (lastSessionId) return send(lastSessionId)
+                    resolveActiveSession(props.projectApi).then((sid) => {
+                      if (sid) send(sid)
+                      else if (props.openPanel) props.openPanel(PANEL_KEY)
+                    })
                   },
                 })
               : null,
@@ -1090,18 +1217,56 @@ window.__ModuleLoader__.load({
               ? h(ScriptStepModal, {
                   onClose: () => setScriptStep(null),
                   onRead: () => {
-                    const sessionId = activeSessionId
                     const done = scriptStep.onDone
                     setScriptStep(null)
-                    if (!sessionId) {
-                      if (props.openPanel) props.openPanel(PANEL_KEY)
+                    const text = '读一下 剧本/ 文件夹里的剧本，读完把剧情要点说一遍。'
+                    const send = (sid) => {
+                      if (props.sendPrompt) props.sendPrompt(sid, text)
+                      if (props.openSession) props.openSession(sid)
+                      if (done) done()
+                    }
+                    if (activeSessionId) return send(activeSessionId)
+                    if (lastSessionId) return send(lastSessionId)
+                    resolveActiveSession(props.projectApi).then((sid) => {
+                      if (sid) send(sid)
+                      else if (props.openPanel) props.openPanel(PANEL_KEY)
+                    })
+                  },
+                })
+              : null,
+            choiceStep
+              ? h(ChoiceStepModal, {
+                  step: choiceStep.step,
+                  onClose: () => setChoiceStep(null),
+                  onPick: (opt) => {
+                    const done = choiceStep.onDone
+                    const step = choiceStep.step
+                    setChoiceStep(null)
+                    // 需要先收料的（分镜要贴剧本）：转给输入弹窗
+                    if (opt.input && openStepInputRequest) {
+                      openStepInputRequest(step, done)
                       return
                     }
-                    if (props.sendPrompt) {
-                      props.sendPrompt(sessionId, '读一下 剧本/ 文件夹里的剧本，读完把剧情要点说一遍。')
+                    // 输入框那排按钮在会话里，用当前会话即可；面板页会带自己的回调
+                    const send = (sid) => {
+                      if (props.sendPrompt) props.sendPrompt(sid, opt.send)
+                      if (sid) {
+                        if (props.openSession) props.openSession(sid)
+                        if (done) done()
+                      }
                     }
-                    if (props.openSession) props.openSession(sessionId)
-                    if (done) done()
+                    if (activeSessionId) {
+                      send(activeSessionId)
+                      return
+                    }
+                    if (lastSessionId) {
+                      send(lastSessionId)
+                      return
+                    }
+                    resolveActiveSession(props.projectApi).then((sid) => {
+                      if (sid) send(sid)
+                      else if (props.openPanel) props.openPanel(PANEL_KEY)
+                    })
                   },
                 })
               : null,
@@ -1154,8 +1319,7 @@ window.__ModuleLoader__.load({
           const ws = await api.createWorkspace(cwd)
           rememberProject({ workspaceId: ws.workspaceId, path: ws.path || cwd, title: ws.title || cwd })
           const sid = await api.connectWorkspace(ws.workspaceId)
-          activeSessionId = sid
-          activeProjectTitle = ws.title || cwd
+          setActiveProject(ws.workspaceId, ws.title || cwd, sid)
           props.onDone()
         } catch (e) {
           setError('导入失败：' + (e && e.message ? e.message : String(e)))
@@ -1410,6 +1574,157 @@ window.__ModuleLoader__.load({
           onMouseDown: requestClose,
           onKeyDown: (e) => {
             if (e.key === 'Escape') requestClose()
+          },
+        },
+        card,
+      )
+
+      if (portal && typeof document !== 'undefined') return portal(overlay, document.body)
+      return overlay
+    }
+
+    function ChoiceStepModal(props) {
+      const step = props.step
+      const options = step.options || []
+      const [leaving, setLeaving] = React.useState(false)
+      const [hovered, setHovered] = React.useState(null)
+
+      const close = () => {
+        setLeaving(true)
+        window.setTimeout(() => props.onClose(), 130)
+      }
+
+      const card = h(
+        'div',
+        {
+          style: {
+            width: 480,
+            maxWidth: '100%',
+            maxHeight: '80vh',
+            overflowY: 'auto',
+            borderRadius: 14,
+            background: 'var(--dsw-alias-bg-layer-2)',
+            border: '1px solid var(--dsw-alias-border-l1)',
+            color: 'var(--dsw-alias-label-primary)',
+            padding: '20px 20px 16px',
+            boxShadow: '0 16px 40px rgba(0,0,0,.28)',
+            font: 'inherit',
+            animation: 'zs-pop-in 180ms cubic-bezier(.2,.7,.3,1)',
+            transition: 'opacity 130ms ease, transform 130ms ease',
+            opacity: leaving ? 0 : 1,
+            transform: leaving ? 'scale(.98)' : 'none',
+          },
+          onMouseDown: (e) => e.stopPropagation(),
+        },
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 } },
+          h(
+            'span',
+            {
+              style: {
+                width: 30,
+                height: 30,
+                borderRadius: 9,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(127,127,127,.14)',
+                color: 'var(--dsw-alias-label-primary)',
+                flex: 'none',
+                fontSize: 13,
+                fontWeight: 700,
+              },
+            },
+            step.no,
+          ),
+          h('div', { style: { fontSize: 15, fontWeight: 600 } }, step.name),
+        ),
+        h(
+          'div',
+          { style: { fontSize: 12, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)', marginBottom: 14 } },
+          step.desc,
+        ),
+        h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 } },
+          ...options.map((opt, i) => {
+            const on = hovered === i
+            return h(
+              'button',
+              {
+                key: opt.label,
+                type: 'button',
+                onMouseEnter: () => setHovered(i),
+                onMouseLeave: () => setHovered(null),
+                onClick: () => props.onPick(opt),
+                style: {
+                  display: 'block',
+                  width: '100%',
+                  textAlign: 'left',
+                  padding: '11px 13px',
+                  borderRadius: 10,
+                  border: '1px solid ' + (on ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-border-l1)'),
+                  background: on ? 'rgba(127,127,127,.10)' : 'transparent',
+                  color: 'var(--dsw-alias-label-primary)',
+                  cursor: 'pointer',
+                  font: 'inherit',
+                  transition: 'background 140ms ease, border-color 140ms ease',
+                },
+              },
+              h('div', { style: { fontSize: 13, fontWeight: 600, marginBottom: 4 } }, opt.label),
+              h(
+                'div',
+                { style: { fontSize: 11.5, lineHeight: 1.65, color: 'var(--dsw-alias-label-secondary)' } },
+                opt.desc,
+              ),
+            )
+          }),
+        ),
+        h(
+          'div',
+          { style: { display: 'flex', justifyContent: 'flex-end' } },
+          h(
+            'button',
+            {
+              type: 'button',
+              onClick: close,
+              style: {
+                height: 30,
+                padding: '0 14px',
+                borderRadius: 8,
+                border: '1px solid var(--dsw-alias-border-l1)',
+                background: 'transparent',
+                color: 'var(--dsw-alias-label-secondary)',
+                cursor: 'pointer',
+                font: 'inherit',
+                fontSize: 12.5,
+              },
+            },
+            '先不选',
+          ),
+        ),
+      )
+
+      const overlay = h(
+        'div',
+        {
+          style: {
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            background: 'rgba(0,0,0,.35)',
+            animation: 'zs-fade-in 140ms ease',
+            transition: 'opacity 130ms ease',
+            opacity: leaving ? 0 : 1,
+          },
+          onMouseDown: close,
+          onKeyDown: (e) => {
+            if (e.key === 'Escape') close()
           },
         },
         card,
@@ -1918,8 +2233,7 @@ window.__ModuleLoader__.load({
         if (!props.projectApi || !w) return
         try {
           const sid = await props.projectApi.connectWorkspace(w.workspaceId)
-          activeSessionId = sid
-          activeProjectTitle = w.title || w.path || ''
+          setActiveProject(w.workspaceId, w.title || w.path || '', sid)
           setProjectLabel(activeProjectTitle)
           setHint('已选中「' + activeProjectTitle + '」——选一个门或步骤开始。')
         } catch (e) {
@@ -1953,13 +2267,13 @@ window.__ModuleLoader__.load({
         goConversation(sessionId)
       }
 
-      const startStep = (step) => {
+      const startStep = async (step) => {
         setHint('')
-        // ③ 剧本：不往对话里发指令，弹窗问有没有剧本
+        // ④ 剧本：不往对话里发指令，弹窗问有没有剧本
         if (step.id === 'script') {
           if (openScriptStepRequest) {
-            openScriptStepRequest(() => {
-              const sid = activeSessionId
+            openScriptStepRequest(async () => {
+              const sid = await resolveActiveSession(props.projectApi)
               if (sid) goConversation(sid)
               else if (props.closePanel) props.closePanel()
             })
@@ -1968,15 +2282,22 @@ window.__ModuleLoader__.load({
           if (props.closePanel) props.closePanel()
           return
         }
-        // ② 出图拆成两步了：② 参考（MJ）/ ③ 锚定（GPT），各自直接发
-        const sessionId = activeSessionId
+        // 项目可能只是「上次选过」，内存里没有会话：现连一个
+        const sessionId = await resolveActiveSession(props.projectApi)
         if (!sessionId) {
           setHint('还没选项目。先新建或选一个项目，再点开始——否则技能会在当前会话的文件夹里找文件。')
           return
         }
-        // ① 和 ④ 收尾是冒号，需要先拿到料（人物想法 / 剧本）
-        if ((step.id === 'character' || step.id === 'board') && openStepInputRequest) {
+        // ① 需要先收人物想法
+        if (step.id === 'character' && openStepInputRequest) {
           openStepInputRequest(step, () => {
+            goConversation(sessionId)
+          })
+          return
+        }
+        // 有工作流选项的步骤：先弹窗选具体做什么
+        if (step.options && openChoiceStepRequest) {
+          openChoiceStepRequest(step, () => {
             goConversation(sessionId)
           })
           return
@@ -1984,7 +2305,6 @@ window.__ModuleLoader__.load({
         if (props.sendPrompt) props.sendPrompt(sessionId, step.text)
         goConversation(sessionId)
       }
-
       const stepRow = (step, isLast) => {
         const active = hovered === step.id
         return h(
@@ -2419,13 +2739,13 @@ window.__ModuleLoader__.load({
                 ...props,
                 projectApi,
                 send: async (text) => {
-                  // 没选项目就往当前会话发，技能会拿当前会话的工作目录当项目目录
-                  // （那边可能是任何文件夹），所以先请用户建/选项目
-                  if (!activeSessionId) {
-                    if (uiWorkspace) ctx.layout.selectPanel(PANEL_KEY)
-                    return
+                  // 输入框下面这排只在会话里出现：优先发到当前项目会话，
+                  // 没选项目就直接发当前对话——不再强制绑项目
+                  let sessionId = activeSessionId || props.sessionId
+                  if (!sessionId && activeWorkspaceId) {
+                    sessionId = await resolveActiveSession(projectApi)
                   }
-                  const sessionId = activeSessionId
+                  if (!sessionId) return
                   await ctx.remote.session.prompt(
                     {
                       requestId: randomId(),
