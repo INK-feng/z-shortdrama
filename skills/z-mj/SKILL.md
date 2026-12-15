@@ -1,13 +1,13 @@
 ---
 name: z-mj
-description: "Z-MJ prompt writing system for cinematic first-pass image generation on Midjourney (V8.2 default, V8.1 still selectable; Chinese direct input supported). Use when the user needs Midjourney/MJ prompts, first-pass scene plates, posters, VFX, city establishing shots, or any MJ提示词编写 with 元启录-style one-paragraph five-section structure, practical-set anchors, mood recipe cards, and master DP references. Outputs Chinese direct-input + English dual versions. Pipeline 3.0 station one (MJ first pass → GPT stabilization). Character four-grid sheets and GPT image stabilization both go to z-gpt."
+description: "Z-MJ prompt writing system for cinematic first-pass image generation on Midjourney (V8.1 / V8.2; Chinese direct input supported). Use when the user needs Midjourney/MJ prompts, first-pass scene plates, posters, VFX, city establishing shots, or any MJ提示词编写 with 元启录-style one-paragraph five-section structure, practical-set anchors, mood recipe cards, and master DP references. Outputs a Chinese direct-input prompt by default; English only when a platform requires it. Pipeline 3.0 station one (MJ first pass → GPT stabilization). Character four-grid sheets and GPT image stabilization both go to z-gpt."
 ---
 
 # Z-MJ — MJ提示词系统
 
 ## 定位
 
-Z-MJ是产线3.0的第一站：用MJ（**V8.2 已是默认版本**，V8.1 仍可选；支持中文直输）出**第一版构图、光影、氛围骨架**。
+Z-MJ是产线3.0的第一站：用MJ（V8.1 / V8.2 按平台当前选中的版本；**支持中文直输**）出**第一版构图、光影、氛围骨架**。
 
 产线3.0全链：
 1. **MJ第一版**（本skill）：构图骨架+摄影美学，吃MJ「像摄影师一样理解光」的天花板
@@ -48,25 +48,27 @@ Z-MJ是产线3.0的第一站：用MJ（**V8.2 已是默认版本**，V8.1 仍可
 
 所有Z-MJ提示词按此顺序写成**一段连续长文**（不打分点，MJ吃一段式）：
 
-1. **类型声明**：第一句定生死
+1. **开场句**：第一句让主角当主语，先写最重要的可见特征；媒介、类型与画幅放在紧邻句或同一句后半
 2. **构图机位**：机位物理指纹（高度+角度+光学+构图规则+前景层[场景类]+负空间）
 3. **主体与环境**：逐人锚定+占比控制+环境材质清单
 4. **光与材质**：光方向/质量/时辰+调色板+实拍锚系统+情绪配方注入
-5. **负向+参数**：负向组合拳+参数行
+5. **负向+参数（可选）**：负向按必要最小化；参数能在平台里设就不写
 
 **每段只留 1-2 条能验收的细节。** Genvizu 8.2 指南明确：提示词变长时先删不影响验收标准的形容词，而不是堆同义词；Midjourney.ing 也把「主体与风格分开、每次只改一个主要变量」列为基本技法。角色小传、整套服装清单不要整段搬进 MJ prompt；V8 会自动压缩长提示词——堆得越满，被压缩的越可能是景别、脚和留白。
 
+**V8.1 写法要点（2026-08 指南）**：第一个名词短语权重最高，最重要的主体放句首；V8.1 对词序、标点、措辞、歧义更敏感；用短句，一句只写一个视觉单元；尽量用正向描述，少用「不要…」；同一画面的信息连续写，不要人物、背景、风格来回跳；提示词过长会触发自动压缩，越满越容易丢关键项。
+
 ---
 
-## 第一段：类型声明（第一句定生死）
+## 第一段：开场句（第一句定生死）
 
-第一句必须包含：**媒介真实性声明+类型+画幅**。
+第一句以画面主角为主语，先写最重要的可见特征。**媒介真实性声明、类型与画幅**放在同一句后半或紧邻句，不要让类型词抢第一个名词位置。人物剧照就是人物作主语；场景就是场景/主体作主语（V8.1 开头的名词短语权重最高）。
 
 中文模板：
 - 场景：「一张真实电影摄影质感的史诗奇幻[XX]场景，21:9超宽银幕构图」
 - 街景空镜：「一张真实电影摄影质感的奇幻蒸汽朋克城市街道闹市场景，21:9超宽银幕构图」
 - 建筑：「极致写实的建筑摄影，一座[形容词堆]的[XX]建筑」
-- 角色剧照：「Full-body full-length shot，一张纯真人实拍质感的电影角色全身定妆照（全景），竖版3:4构图；entire figure from head to toe, both shoes fully visible, a strip of floor beneath them」（常规人设走 z-gpt，仅电影级单人剧照用MJ）
+- 角色剧照（默认 9:16，主语必须是人物）：「一位[角色]全身入镜，站在画面左侧三分线。画面是真人实拍电影质感的9:16竖版全景定妆照。两只鞋完整，鞋底下方留出一条地面，头顶上方也留出空间。」（常规人设走 z-gpt，仅电影级单人剧照用MJ）
 - 特效：「一张真人电影级[XX]特效画面，竖版构图」
 
 英文模板：
@@ -74,16 +76,16 @@ Z-MJ是产线3.0的第一站：用MJ（**V8.2 已是默认版本**，V8.1 仍可
 - 「Photoreal live-action fantasy harbor at deep night, low-key exposure.」
 - 「Photoreal feature-film VFX plate on a clean solid medium-gray seamless background.」
 - 「Live-action prestige fantasy poster, 3:4 vertical, only two characters.」
-- 「Full-body full-length shot of a [character] in [costume], photoreal live-action film still, 3:4 vertical frame; entire figure from head to toe, both shoes fully visible, a strip of floor beneath them.」
+- 「A [character] in [costume], standing on the left third, full-body full-length shot, head to toe; photoreal live-action film still, 9:16 vertical frame, both shoes fully visible, a strip of floor beneath them.」
 
 ## 第二段：构图机位（物理指纹）
 
 用**物理事实**写机位，不用形容词。写只有该机位才成立的物理事实：
 
 - 高度+角度写死：「镜头位于半空中航拍微俯视角，中远景构图」/「Camera near the ceiling, side 45-degree downward wide-angle view」/「wide 28mm lens at pedestrian height」/「wide eye-level view」
-- **人物剧照 / 定妆：第一句就锁景别**：第一句必须出现 `full-body full-length shot`，紧跟 `entire figure from head to toe, both shoes fully visible, a strip of floor beneath the shoes`；中文直输版也把这组英文原样保留。只在句子里写「全景」不够——「定妆照」自带半身人像先验，MJ 很容易裁掉下半身。
-- **人物剧照的禁令**：禁止半身、中景、近景、特写；不要只写「定妆照」当类型词；不要用「人物占比克制 / 不是大头贴」这类模糊话，改成「头顶留边、鞋下留地面、整身都在画面内」。整身从头到脚清晰，背景才允许虚化——不要把「浅景深 / 背景虚化」写成主要构图要求。
-- **全景靠机位，不靠焦段**：50mm、85mm 都能拍全景；焦段只负责光学质感，不要用「换广角」去赌景别。角色剧照默认 3:4；确需 9:16 时平台/参数明确设 9:16，并收窄侧边留白，仍保留 full-body 景别锁。
+- **人物剧照 / 定妆（默认 9:16）：人物作主语，开头两句就写全身**：中文直输直接写「一位[角色]全身入镜，站在画面左侧三分线。画面是……9:16竖版全景定妆照」，紧跟「两只鞋完整，鞋底下方留出一条地面，头顶上方也留出空间」。不要只在中段写「全身/全景」，也不要把「定妆照」放进句首当类型词——V8.1 开头名词短语权重最高，类型词会抢主体。
+- **用看得见的东西写，少用否定**：写「鞋完整、鞋下有地面、头顶留边、整个人从头到脚都在画面里」，不写「鞋不被裁切」「不是大头贴」「人物占比克制」；整个人从头发到鞋清晰，背景再虚化。不要把「浅景深 / 背景虚化」当主要构图。
+- **9:16 默认；3:4 只在平台明确需要时用；35–85毫米都能拍全景**：全景靠机位退够远和第一句的景别写法，不靠换广角；50毫米可以，不要用换焦段去赌景别。**中文直输版全中文：只有 ARRI Alexa Mini LF、Kodak 500T 这类专名保留英文；不要在中文版里塞 full-body / medium shot 等英文景别词。** 英文版才用英文景别词。
 - **大型建筑鸟瞰锚（直接抄母版）**：「极高空高机位俯视鸟瞰，大远景景别，专业无人机航拍，24毫米全画幅超广角镜头，镜头位于[建筑]最高尖塔上方数百米的高空，摄影机高度远远高于[建筑]所有穹顶与尖塔，摄影机以约60度角明显向下倾斜拍摄，画面中能够清晰看到大量[屋顶清单]之间的完整空间关系；地面和屋顶占据画面大部分面积，地平线位于画面最上方或完全不可见」
 - 光学：24mm全画幅超广角 / wide 28mm / 35mm / 85mm portrait lens / 变形宽银幕镜头 anamorphic
 - 构图规则（选1-2，点名）：三分法 / 双侧对称 / 单点透视灭点 / 引导线 / 框中框 / 负空间 / 对角线 / 非对称对角布局
@@ -157,30 +159,32 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 
 ### 负向写法
 
-中文写句尾：「完全不要XX、不要XX」。英文写：`No X, no Y.` 负向**默认写进正文**；要更硬的排除效果时，另加 `--no` 英文连写——MJ 对参数的服从度高于正文里的 no X。
+中文写句尾：「完全不要XX、不要XX」。英文写：`No X, no Y.` 负向默认写进正文；要更硬的排除效果时，另加 `--no` 英文连写——MJ 对参数的服从度高于正文里的 no X。**V8.1 对否定表达敏感：能正向写的就正向写（写「鞋完整、脚下有地面」，不写「鞋不被裁切」）；负向只留真正必要的排除。**
 
-### 参数矩阵
+### 参数矩阵（备用，不是必需）
+
+> 默认不写参数：画幅、风格等能在平台界面里设的，就在平台里设。只有平台明确要求显式参数，或你要复现某个版本/风格时，才用下表。
 
 | 类型 | 参数 |
 |---|---|
 | 空镜（无人物） | `--ar 21:9 --style raw --preview` |
 | 有人物的常规场景（人群/森林/街道） | `--ar 21:9 --style raw --s 100 --hd --preview` + `--no [英文连写]` |
-| 人物剧照 / 定妆（全景） | `--ar 3:4 --style raw --s 70 --preview` + `--no cropped feet, cut-off shoes, half-body, medium shot, close-up` |
+| 人物剧照 / 定妆（全景，默认9:16） | 平台里设 9:16；要附带参数时：`--ar 9:16 --style raw --s 70` |
 | 海报竖版 | `--ar 3:4`（或 2:3 / 9:16）`--style raw --preview` |
 | VFX高可控 | `--style raw --s 35 --chaos 0 --hd --preview` |
 | VFX高美学 | `--style raw --s 70`；变异探索 `--s 150 --chaos 0` |
 
-**参数纪律**：统一写 `--style raw`（不用简写 `--raw`）；**不写 `--v`**——V8.2 已是默认，版本由平台选择器决定，写进提示词只占字符额度；只有要复跑旧版时才写 `--v 8.1`。空镜不加 `--s 100 --hd`。站点不认的写法以实测为准，并回写本表。
+**参数纪律（备用）**：不写参数不算缺参数；画幅、风格在平台里设。平台需要显式参数时：统一写 `--style raw`（不用简写 `--raw`），**不写 `--v`**（版本由平台选择器决定）；空镜不加 `--s 100 --hd`。站点不认的写法以实测为准，并回写本表。
 
-**人物剧照参数行必带**：`--ar 3:4 --style raw --s 70`（平台用选择器就必须把 3:4 真的选上；正文里写「竖版3:4」不算设了画幅）。脚被裁是硬失败，末尾加 `--no cropped feet, cut-off shoes, half-body, medium shot, close-up`。构图必须精确时，`--stylize` 从 50–70 起步，不要拉高。
+**人物剧照参数（备用）**：平台里把画幅设成 9:16、风格按需要设好即可；默认不写。确实要附带时，用 `--ar 9:16 --style raw --s 70`；脚被裁时再加 `--no cropped feet, cut-off shoes, half-body, medium shot, close-up`。构图优先时 `--stylize` 从 50–70 起步，不要拉高。
 
-## 双版本输出规则
+## 输出版本规则
 
-每个画面输出两版，按投放平台选用：
-1. **中文直输版**：只在确认入口支持中文直输时用；中文版的景别、镜头术语保留英文原名（如 `full-body full-length shot`、`both shoes fully visible`）
-2. **英文版**：标准MJ语法（Genvizu 的 MJ 模型要求英文提示词——以其官方指南为准；要求英文的入口只交英文版）。海报/VFX/标准场景优先英文短版
+默认只输出中文直输版（全中文，只有 ARRI、Kodak 等专名例外）；平台明确要求英文，或用户另外要英文对照时，才附英文版：
+1. **中文直输版（默认）**：MJ V8/V8.1 支持中文直输；景别、镜头词也用中文（全景、全身、从头到脚、两只鞋完整），不要夹英文景别词。
+2. **英文版（仅在需要时）**：用 `full-body full-length shot`、`both shoes fully visible` 等英文景别词；平台语言要求以平台为准，英文版只给要求英文的入口或需要对照的用户。
 
-### 英文长度纪律（官方 + 两篇现行指南）
+### 英文版长度纪律（需要英文版时看）
 
 **官方 FAQ 只说两件事**（原文，出处：`midjourney/docs` 的 FAQ 数据文件，条目「What is the length limit for prompts?」）：
 
@@ -202,7 +206,7 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 
 **但字符额度是硬的：提示词上限 1024 字符**（Genvizu 平台在 1023 字符处按词边界截断，超了丢的是尾巴）。所以英文按 **≤ 1000 字符**写，留余量；`--v`、`--style raw`、`--ar` 这些参数**全都吃这个额度**——这也是为什么没用的参数一个都不该写。
 
-七个字段，每个只留 1–2 条：
+主体到风格每个字段只留 1–2 条；参数可选，需要时放最后：
 
 ```
 主体 → 动作/状态 → 构图 → 光线 → 材质 → 风格 → 参数
@@ -214,7 +218,7 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 | 构图（景别 + 视角 + 光学） | 看不见的形容词（"cinematic" 不如写 "anamorphic 35mm"） |
 | 光线（方向 + 软硬 + 光源） | 同义词重复（gorgeous / stunning / beautiful） |
 | 材质（1–2 个关键材质） | 自相矛盾的组合（极简 + 满装饰） |
-| 参数（一律放最后，不夹在中间） | 照中文全文逐句翻译 |
+| 参数（可选；要写就放最后，不夹在中间） | 照中文全文逐句翻译 |
 
 **中文 900 字符是上限，不是目标；英文按密度压缩，不用逐句翻译。** 英文不是翻译，是浓缩——中文承担信息量，英文承担「一句话说清这张图」。
 
@@ -223,12 +227,12 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 > 2. 有没有两个要求打架？删一个。
 > 3. 如果 V8 只保留前一半，画面还成不成立？不成立就把关键项往前挪。
 
-### Genvizu 8.2 FAQ 的四条硬规矩（照做）
+### Genvizu 平台 FAQ（只用 Genvizu 时看）
 
 | 问题 | 官方/指南回答 | 我们要怎么做 |
 |---|---|---|
-| 需要写 `--v 8.2` 吗？ | **不需要。** V8.2 已是默认版本，版本由平台选择器决定；写进提示词**只白占 1024 字符的额度** | 参数行**不写 `--v`**；只有复跑旧版才写 `--v 8.1` |
-| 用中文还是英文？ | **Genvizu 的 MJ 模型要求英文提示词**；中文适合整理创意；涉及摄影、材质、工艺、镜头术语时英文更稳。稳妥流程：中文写清需求 → 转成简洁英文 → **人工核对数量/方向/颜色/参数** | 输出顺序固定：**中文全量版 → 英文浓缩版 → 末尾附一行核对清单**；Genvizu 投放只用英文版 |
+| 需要写 `--v 8.2` 吗？ | 不需要；版本由平台选择器决定，写进提示词只占字符额度 | 默认不写参数；平台要显式参数时也不写 `--v` |
+| 用中文还是英文？ | **MJ V8/V8.1 本身支持中文直输**；但 Genvizu 这个平台自己的 MJ 模型要求英文（平台限制，不是 MJ 规则）；涉及摄影、材质、镜头术语时英文更精确 | 默认输出中文直输版（全中文，专名除外）；向 Genvizu 投放时按平台要求用英文版 |
 | 为什么细节越多反而更差？ | **长提示词里经常自相矛盾**（既要"极简留白"又要"背景布满装饰"） | 排序固定：**主体 → 构图 → 光线 → 色彩**；同一句里不许出现互斥要求 |
 | 8.1 时期的提示词还能用吗？ | **能**，参数面没变，旧提示词照样解析；**变的是画面观感** | 换版本重跑时，**重新标定 `--stylize`、复测风格码**，不要直接沿用旧数值 |
 
@@ -237,11 +241,11 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 
 0. **定语境 + 过三问**（不许跳过）：先一句话定「片种 / 画幅 / 用哪几张情绪卡」，再过三问——情绪主题 / 哪个瞬间 / 克制什么
 1. **判断类型**：场景/海报/VFX（人设→转 z-gpt）
-2. **构图骨架先行**：hero资产先把景别/机位物理/光学/构图规则/前景/负空间3-5个关键词给阿子签字，再写全文。角色剧照的景别骨架必须含 `full-body full-length shot`、两只鞋完整、鞋下地面
+2. **构图骨架先行**：hero资产先把景别/机位物理/光学/构图规则/前景/负空间3-5个关键词给阿子签字，再写全文。角色剧照的景别骨架必须含：人物作主语、默认 9:16、从头到脚完整入镜、两只鞋完整、鞋下地面
 3. 选情绪配方卡1张+大师DP锚（≤2）
 4. 填五段论模板（读 references/yq2-patterns.md 拿对应母版改；**该库是元启录2旧项目存档**，抄前先过一遍项目术语和现行机位规则）
-5. 挂实拍锚+负向拳+参数
-6. 输出双版本
+5. 挂实拍锚；负向词按必要最小化，参数默认不写（平台能设就在平台设）
+6. 输出中文直输版（全中文，专名除外）；平台明确要英文时才附英文版
 7. **抽卡**：同底座微调3-4版批量跑（城堡×3微调/海报×10迭代是元启录验证的节奏）。**每轮只改一个主要变量**（先景别，再光线，再服化），别一次全改。无神提示词，只有好底座+批量迭代
 8. 出图验收：对照预埋fail-points清单逐项过（结构>构图>材质），硬点失败重抽不修补。角色剧照先验三样：头顶留边、两只鞋完整、鞋底有地面
 9. 底图满意→转GPT稳固（z-gpt）：换元素/统一材质/清细节
@@ -250,10 +254,11 @@ intimate    → 浅景深/近景尺度/柔光/暖点缀
 
 - `references/yq2-patterns.md`：元启录2工程逆向资产库（**旧项目存档，不是现行规矩**）——五段论母版逐条解剖、句子级可抄清单。其中中文母版为 v1 旧写法，仅作句式参考，结构勿照抄
 - `references/mood-master-injection.md`：K系注入层完整版——情绪配方卡八张+大师参考层十组DP匹配表+注入写法
-- `references/character-still-patterns.md`：人物剧照现行全景母版（定妆型一条，中/英各一版 + 9:16 变体说明）；旧半身/中景母版已从现行参考撤下（历史见 git）
+- `references/character-still-patterns.md`：人物剧照现行全景母版（默认 9:16；中文直输版全中文，英文版仅在平台要求时用）；旧半身/中景母版已从现行参考撤下（历史见 git）
 
 ## Changelog
 
+- v3.8 (1216)：按实际工作流修正——①人物剧照默认画幅改为 **9:16**，3:4 只在平台明确需要时用；②**中文直输版全中文**（ARRI/Kodak 等专名除外），不再往中文版塞英文景别锁；默认输出中文直输版，英文版按平台需要才附；③参数改回**可选/备用**，不再必带；④焦段说明改成 35–85毫米都能拍全景；⑤补 V8.1 写法要点：主体放句首、短句、正向描述、注意词序/标点/歧义、信息成组、长提示词会压缩；⑥Genvizu 要求英文是平台限制，不是 MJ 规则；⑦人物剧照示例改为主语开头、9:16、中文。
 - v3.7 (1215)：按 Genvizu / Midjourney.ing 两篇指南重写人物剧照提示法：①第一句锁 `full-body full-length shot`，两只鞋完整、鞋下留地面，中文直输版也保留这组英文；②「定妆照」不单独当类型词，不用「浅景深/背景虚化」当主要构图；③每段只留 1–2 条可验收细节，角色小传/服装清单不整段搬，抽卡每轮只改一个主要变量；④人物剧照参数行必带，补 `--no cropped feet, cut-off shoes, half-body, medium shot, close-up`；⑤旧半身/中景母版从现行参考撤下，换成全景母版；⑥Genvizu 的 MJ 模型要求英文提示词。
 - v3.6 (1215)：人物剧照 / 定妆默认改为**全景**（从头到脚完整入画、脚底留边、鞋不裁切），禁止半身/中景；同步第一段类型声明、第二段机位规则与人物剧照参考母版的适用说明。
 - v3.5 (1214)：补上硬件数字——**提示词上限 1024 字符**（1023 处按词边界截断），英文按 ≤1000 字符写；参数同样吃这个额度，故不写 `--v`。

@@ -245,7 +245,7 @@ window.__ModuleLoader__.load({
           {
             label: '角色剧照（参考图）',
             desc: '确定人物形象与风格',
-            send: '执行 z-mj：出角色剧照参考图（全景 full-body full-length shot，人物从头到脚完整入画，双脚和鞋完整可见）',
+            send: '执行 z-mj：出角色剧照参考图（9:16竖版，全景全身，人物从头到脚完整入画，两只鞋完整，鞋下有地面）',
           },
           {
             label: '电影感场景板',
