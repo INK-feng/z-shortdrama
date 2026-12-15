@@ -40,6 +40,7 @@ window.__ModuleLoader__.load({
     let activeSessionId = null
     let activeWorkspaceId = null
     let activeProjectTitle = ''
+    let lastConnectError = ''
     const ACTIVE_KEY = 'z-shortdrama/active'
 
     function loadActiveProject() {
@@ -65,13 +66,59 @@ window.__ModuleLoader__.load({
     // 取当前项目的会话：内存里有就用，没有就用 workspaceId 现连一个
     async function resolveActiveSession(api) {
       if (activeSessionId) return activeSessionId
-      if (!activeWorkspaceId || !api || !api.connectWorkspace) return null
+      if (!activeWorkspaceId) return null
+      if (!api || !api.connectWorkspace) {
+        lastConnectError = '项目连接服务还没就绪'
+        return null
+      }
       try {
         const sid = await api.connectWorkspace(activeWorkspaceId)
+        if (!sid) {
+          lastConnectError = '没有拿到会话 id'
+          return null
+        }
+        lastConnectError = ''
         activeSessionId = sid
         return sid
       } catch (e) {
+        lastConnectError = e && e.message ? e.message : String(e)
+        try {
+          if (typeof console !== 'undefined') {
+            console.error('[z-shortdrama] 连接项目会话失败', activeWorkspaceId, e)
+          }
+        } catch (ignore) {}
         return null
+      }
+    }
+
+    // 工作区服务要等 UI 插件装载完才会出现：每次用时现取，不能只在 apply 时取一次
+    function createProjectApi(ctx) {
+      const getService = (name) => {
+        try {
+          return ctx && typeof ctx.get === 'function' ? ctx.get(name) : undefined
+        } catch (e) {
+          return undefined
+        }
+      }
+      const uiWorkspace = () => {
+        const service = getService('uiWorkspace')
+        if (!service) throw new Error('工作区服务还没就绪，稍后再试一次')
+        return service
+      }
+      const workspaces = () => {
+        const service = getService('workspaces')
+        if (!service) throw new Error('工作区服务还没就绪，稍后再试一次')
+        return service
+      }
+      return {
+        pickDirectory: () => uiWorkspace().pickDirectory(),
+        listDirectory: (p) => uiWorkspace().listDirectory(p),
+        connectWorkspace: (id) => uiWorkspace().connectWorkspace(id),
+        openSession: (sid) => uiWorkspace().openSession(sid),
+        createDirectory: (path, name) => uiWorkspace().createDirectory(path, name),
+        createWorkspace: (path) => workspaces().create({ path }),
+        renameWorkspace: (id, title) => workspaces().rename(id, title),
+        openWorkspace: (id) => uiWorkspace().openWorkspace(id),
       }
     }
 
@@ -82,11 +129,67 @@ window.__ModuleLoader__.load({
     }
 
     function setActiveProject(workspaceId, title, sessionId) {
-      if (activeWorkspaceId !== workspaceId) activeSessionId = null
+      if (activeWorkspaceId !== workspaceId) {
+        activeSessionId = null
+        lastConnectError = ''
+      }
       activeWorkspaceId = workspaceId || null
       activeProjectTitle = title || ''
-      if (sessionId) activeSessionId = sessionId
+      if (sessionId) {
+        activeSessionId = sessionId
+        lastConnectError = ''
+      }
       if (workspaceId) saveActiveProject({ workspaceId, title: activeProjectTitle })
+    }
+
+    // 选中并连接项目：先记下选中，再把会话连上；连不上只记录原因，不把选中状态退回去
+    function activateProject(api, workspace) {
+      if (!workspace || !workspace.workspaceId) return Promise.reject(new Error('没有选择项目'))
+      const title = workspace.title || workspace.path || ''
+      const sameWorkspace = activeWorkspaceId === workspace.workspaceId
+      lastConnectError = ''
+      setActiveProject(workspace.workspaceId, title, null)
+      // 同一个项目且会话还在：只是再确认一次，不换掉手上的会话
+      if (sameWorkspace && activeSessionId) return Promise.resolve(activeSessionId)
+      if (!api || typeof api.connectWorkspace !== 'function') {
+        lastConnectError = '项目连接服务还没就绪'
+        return Promise.reject(new Error(lastConnectError))
+      }
+      return Promise.resolve()
+        .then(() => api.connectWorkspace(workspace.workspaceId))
+        .then((sid) => {
+          if (!sid) throw new Error('没有拿到会话 id')
+          if (activeWorkspaceId !== workspace.workspaceId) return sid
+          lastConnectError = ''
+          setActiveProject(workspace.workspaceId, title, sid)
+          return sid
+        })
+        .catch((e) => {
+          const message = e && e.message ? e.message : String(e)
+          if (activeWorkspaceId === workspace.workspaceId) {
+            lastConnectError = message
+            try {
+              if (typeof console !== 'undefined') {
+                console.error('[z-shortdrama] 连接项目会话失败', workspace.workspaceId, e)
+              }
+            } catch (ignore) {}
+          }
+          throw e instanceof Error ? e : new Error(message)
+        })
+    }
+
+    // 切到对话页；服务偶发缺失时记一条原因，不让这一步把发送流程带崩
+    function openConversation(api, sessionId) {
+      if (!sessionId) return
+      try {
+        if (api && typeof api.openSession === 'function') api.openSession(sessionId)
+      } catch (e) {
+        try {
+          if (typeof console !== 'undefined') {
+            console.error('[z-shortdrama] 打开会话失败', sessionId, e)
+          }
+        } catch (ignore) {}
+      }
     }
 
     const CSS = [
@@ -1080,8 +1183,18 @@ window.__ModuleLoader__.load({
       const [stepInput, setStepInput] = React.useState(null)
       const [scriptStep, setScriptStep] = React.useState(null)
       const [choiceStep, setChoiceStep] = React.useState(null)
+      const [gateOpen, setGateOpen] = React.useState(false)
+      const [openPanelAfterNew, setOpenPanelAfterNew] = React.useState(false)
+      const wsHook = props.useWorkspaces
+      const allWorkspaces = wsHook ? wsHook((s) => s.items) : []
+      const registry = loadProjectRegistry()
+      const projectItems = (allWorkspaces || []).filter((w) => isOwnProject(w, registry))
       React.useEffect(() => {
-        openNewProjectRequest = () => setNewProjectOpen(true)
+        openNewProjectRequest = () => {
+          setGateOpen(false)
+          setOpenPanelAfterNew(false)
+          setNewProjectOpen(true)
+        }
         openStepInputRequest = (step, onDone) => setStepInput({ step, onDone })
         openScriptStepRequest = (onDone) => setScriptStep({ onDone })
         openChoiceStepRequest = (step, onDone) => setChoiceStep({ step, onDone })
@@ -1108,7 +1221,7 @@ window.__ModuleLoader__.load({
           'aria-pressed': isActive,
           onClick: () => {
             if (!isActive) {
-              props.openPanel(PANEL_KEY)
+              setGateOpen(true)
               return
             }
             // 已打开：先让页面淡出，再真正关闭
@@ -1196,16 +1309,49 @@ window.__ModuleLoader__.load({
           : null,
       )
 
-      return newProjectOpen || stepInput || scriptStep || choiceStep
+      return gateOpen || newProjectOpen || stepInput || scriptStep || choiceStep
         ? h(
             React.Fragment,
             null,
             bar,
+            gateOpen
+              ? h(ProjectConfirmModal, {
+                  projects: projectItems,
+                  activeId: activeWorkspaceId,
+                  onClose: () => setGateOpen(false),
+                  onConfirm: (w) => {
+                    setGateOpen(false)
+                    activateProject(props.projectApi, w).catch(() => {})
+                    if (props.openPanel) props.openPanel(PANEL_KEY)
+                  },
+                  onNewProject: () => {
+                    setGateOpen(false)
+                    setOpenPanelAfterNew(true)
+                    setNewProjectOpen(true)
+                  },
+                  onEnterPanel: () => {
+                    setGateOpen(false)
+                    if (props.openPanel) props.openPanel(PANEL_KEY)
+                  },
+                })
+              : null,
             newProjectOpen
               ? h(NewProjectModal, {
                   api: props.projectApi,
-                  onClose: () => setNewProjectOpen(false),
-                  onDone: () => setNewProjectOpen(false),
+                  onClose: () => {
+                    setNewProjectOpen(false)
+                    if (openPanelAfterNew) {
+                      setOpenPanelAfterNew(false)
+                      setGateOpen(true)
+                    }
+                  },
+                  onDone: () => {
+                    setNewProjectOpen(false)
+                    if (openPanelAfterNew) {
+                      setOpenPanelAfterNew(false)
+                      if (props.openPanel) props.openPanel(PANEL_KEY)
+                    }
+                  },
                 })
               : null,
             stepInput
@@ -2229,6 +2375,305 @@ window.__ModuleLoader__.load({
       )
     }
 
+    function ProjectConfirmModal(props) {
+      const items = props.projects || []
+      const [selectedId, setSelectedId] = React.useState(() => {
+        if (items.some((w) => w.workspaceId === props.activeId)) return props.activeId
+        if (items.length === 1) return items[0].workspaceId
+        return null
+      })
+      const [hoverId, setHoverId] = React.useState(null)
+      const [leaving, setLeaving] = React.useState(false)
+      const cardRef = React.useRef(null)
+
+      React.useEffect(() => {
+        const el = cardRef.current
+        if (el && typeof el.focus === 'function') el.focus()
+      }, [])
+
+      const selected = items.find((w) => w.workspaceId === selectedId) || null
+
+      const requestClose = () => {
+        if (leaving) return
+        setLeaving(true)
+        window.setTimeout(() => props.onClose(), 130)
+      }
+
+      const confirm = () => {
+        if (selected && props.onConfirm) props.onConfirm(selected)
+      }
+
+      const primaryStyle = {
+        height: 30,
+        padding: '0 16px',
+        borderRadius: 8,
+        border: 'none',
+        background: 'var(--dsw-alias-label-primary)',
+        color: 'var(--dsw-alias-bg-layer-2)',
+        cursor: 'pointer',
+        font: 'inherit',
+        fontSize: 12.5,
+        fontWeight: 600,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        transition: 'opacity 140ms ease, transform 120ms ease',
+      }
+
+      const cancelButton = h(
+        'button',
+        {
+          type: 'button',
+          onClick: requestClose,
+          style: {
+            height: 30,
+            padding: '0 14px',
+            borderRadius: 8,
+            border: '1px solid var(--dsw-alias-border-l1)',
+            background: 'transparent',
+            color: 'var(--dsw-alias-label-secondary)',
+            cursor: 'pointer',
+            font: 'inherit',
+            fontSize: 12.5,
+          },
+        },
+        '取消',
+      )
+
+      const actions = items.length
+        ? [
+            cancelButton,
+            h(
+              'button',
+              {
+                type: 'button',
+                onClick: confirm,
+                disabled: !selected,
+                style: {
+                  ...primaryStyle,
+                  cursor: selected ? 'pointer' : 'default',
+                  opacity: selected ? 1 : 0.45,
+                },
+              },
+              h(Icon, { name: 'check', size: 13, strokeWidth: 2 }),
+              '确定',
+            ),
+          ]
+        : [
+            cancelButton,
+            h(
+              'button',
+              {
+                type: 'button',
+                onClick: () => {
+                  if (props.onEnterPanel) props.onEnterPanel()
+                },
+                style: primaryStyle,
+              },
+              '直接进面板',
+            ),
+          ]
+
+      const card = h(
+        'div',
+        {
+          ref: cardRef,
+          role: 'dialog',
+          'aria-modal': true,
+          'aria-label': '确认项目',
+          tabIndex: -1,
+          onKeyDown: (e) => {
+            if (e.key === 'Escape') requestClose()
+          },
+          style: {
+            width: 440,
+            maxWidth: '100%',
+            borderRadius: 14,
+            background: 'var(--dsw-alias-bg-layer-2)',
+            border: '1px solid var(--dsw-alias-border-l1)',
+            color: 'var(--dsw-alias-label-primary)',
+            padding: '20px 20px 16px',
+            boxShadow: '0 16px 40px rgba(0,0,0,.28)',
+            font: 'inherit',
+            outline: 'none',
+            animation: 'zs-pop-in 180ms cubic-bezier(.2,.7,.3,1)',
+            transition: 'opacity 130ms ease, transform 130ms ease',
+            opacity: leaving ? 0 : 1,
+            transform: leaving ? 'scale(.98)' : 'none',
+          },
+          onMouseDown: (e) => e.stopPropagation(),
+        },
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 } },
+          h(
+            'span',
+            {
+              style: {
+                width: 30,
+                height: 30,
+                borderRadius: 9,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(127,127,127,.14)',
+                color: 'var(--dsw-alias-label-primary)',
+                flex: 'none',
+              },
+            },
+            h(Icon, { name: 'folder', size: 17 }),
+          ),
+          h('div', { style: { fontSize: 15, fontWeight: 600 } }, '这次用哪个项目？'),
+        ),
+        h(
+          'div',
+          { style: { fontSize: 12, lineHeight: 1.7, color: 'var(--dsw-alias-label-secondary)', marginBottom: 14 } },
+          items.length
+            ? '每次从侧栏进来先确认一次，免得把东西做到别的项目里。'
+            : '还没有项目。先新建一个，或者直接进面板导入已有文件夹。',
+        ),
+        items.length
+          ? h(
+              'div',
+              {
+                style: {
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 6,
+                  maxHeight: 280,
+                  overflow: 'auto',
+                  marginBottom: 4,
+                },
+              },
+              ...items.map((w) => {
+                const selectedRow = w.workspaceId === selectedId
+                return h(
+                  'button',
+                  {
+                    key: w.workspaceId,
+                    type: 'button',
+                    title: w.path || '',
+                    'aria-pressed': selectedRow,
+                    onMouseEnter: () => setHoverId(w.workspaceId),
+                    onMouseLeave: () => setHoverId(null),
+                    onClick: () => setSelectedId(w.workspaceId),
+                    style: {
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                      textAlign: 'left',
+                      padding: '9px 10px',
+                      borderRadius: 10,
+                      border: '1px solid ' + (selectedRow ? 'var(--dsw-alias-label-secondary)' : 'transparent'),
+                      background: selectedRow
+                        ? 'rgba(127,127,127,.14)'
+                        : hoverId === w.workspaceId
+                          ? 'rgba(127,127,127,.08)'
+                          : 'transparent',
+                      color: 'var(--dsw-alias-label-primary)',
+                      cursor: 'pointer',
+                      font: 'inherit',
+                      transition: 'background 140ms ease, border-color 140ms ease',
+                    },
+                  },
+                  h(Icon, { name: 'folder', size: 14 }),
+                  h(
+                    'span',
+                    { style: { flex: 1, minWidth: 0 } },
+                    h(
+                      'span',
+                      {
+                        style: {
+                          display: 'block',
+                          fontSize: 13,
+                          fontWeight: 500,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        },
+                      },
+                      w.title || '未命名项目',
+                    ),
+                    h(
+                      'span',
+                      {
+                        style: {
+                          display: 'block',
+                          marginTop: 2,
+                          fontSize: 10.5,
+                          color: 'var(--dsw-alias-label-secondary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        },
+                      },
+                      w.path,
+                    ),
+                  ),
+                  selectedRow ? h(Icon, { name: 'check', size: 13, strokeWidth: 2 }) : null,
+                )
+              }),
+            )
+          : null,
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 14 } },
+          props.onNewProject
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'zs-linkbtn',
+                  onClick: () => props.onNewProject(),
+                  style: {
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 5,
+                    padding: 0,
+                    border: 'none',
+                    background: 'transparent',
+                    color: 'var(--dsw-alias-label-secondary)',
+                    cursor: 'pointer',
+                    font: 'inherit',
+                    fontSize: 12,
+                    fontWeight: 600,
+                  },
+                },
+                h(Icon, { name: 'folderPlus', size: 13 }),
+                '新建项目',
+              )
+            : null,
+          h('span', { style: { flex: 1 } }),
+          ...actions,
+        ),
+      )
+
+      const overlay = h(
+        'div',
+        {
+          style: {
+            position: 'fixed',
+            inset: 0,
+            zIndex: 9999,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+            background: 'rgba(0,0,0,.35)',
+            animation: 'zs-fade-in 140ms ease',
+            transition: 'opacity 130ms ease',
+            opacity: leaving ? 0 : 1,
+          },
+          onMouseDown: requestClose,
+        },
+        card,
+      )
+
+      if (portal && typeof document !== 'undefined') return portal(overlay, document.body)
+      return overlay
+    }
+
     function PipelinePage(props) {
       const [leaving, setLeaving] = React.useState(false)
       const [hovered, setHovered] = React.useState(null)
@@ -2245,23 +2690,28 @@ window.__ModuleLoader__.load({
         if (props.closePanel) props.closePanel()
       }
 
+      const noSessionHint = () =>
+        activeWorkspaceId
+          ? '这个项目的会话没连上' +
+            (lastConnectError ? '：' + lastConnectError : '') +
+            '。重新选一次项目试试。'
+          : '还没选项目。先建一个或选一个，再点开始。'
+
       const selectProject = (w) => {
         setHint('')
         if (!w) return
         const title = w.title || w.path || ''
         // 先记下选中：连不上会话也不该让界面退回「还没选项目」
-        setActiveProject(w.workspaceId, title, null)
-        setProjectLabel(activeProjectTitle)
-        setHint('已选中「' + title + '」')
-        if (!props.projectApi || !props.projectApi.connectWorkspace) return
-        props.projectApi
-          .connectWorkspace(w.workspaceId)
-          .then((sid) => {
-            if (activeWorkspaceId === w.workspaceId) setActiveProject(w.workspaceId, title, sid)
-          })
-          .catch((e) => {
-            setHint('已选中「' + title + '」，但会话没连上：' + (e && e.message ? e.message : String(e)))
-          })
+        setProjectLabel(title)
+        const attempt = activateProject(props.projectApi, w)
+        if (activeWorkspaceId === w.workspaceId) setHint('已选中「' + title + '」')
+        attempt.catch((e) => {
+          if (activeWorkspaceId !== w.workspaceId) return
+          setHint(
+            '已选中「' + title + '」，但会话没连上：' +
+              (lastConnectError || (e && e.message ? e.message : String(e))),
+          )
+        })
       }
 
       const closeWithFade = React.useCallback(() => {
@@ -2283,7 +2733,7 @@ window.__ModuleLoader__.load({
         setHint('')
         const sessionId = await resolveActiveSession(props.projectApi)
         if (!sessionId) {
-          setHint(activeWorkspaceId ? '这个项目的会话没连上，重新选一次项目试试。' : '还没选项目。先建一个或选一个，再点开始。')
+          setHint(noSessionHint())
           return
         }
         if (props.sendPrompt) props.sendPrompt(sessionId, gate.text)
@@ -2308,7 +2758,7 @@ window.__ModuleLoader__.load({
         // 项目可能只是「上次选过」，内存里没有会话：现连一个
         const sessionId = await resolveActiveSession(props.projectApi)
         if (!sessionId) {
-          setHint(activeWorkspaceId ? '这个项目的会话没连上，重新选一次项目试试。' : '还没选项目。先建一个或选一个，再点开始。')
+          setHint(noSessionHint())
           return
         }
         // ① 需要先收人物想法
@@ -2736,24 +3186,10 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'layout', 'remote', 'remote.session'],
+      inject: ['slots', 'layout', 'remote', 'remote.session', 'uiWorkspace', 'workspaces'],
       apply(ctx) {
         ensureCss()
-        const uiWorkspace = ctx.get ? ctx.get('uiWorkspace') : undefined
-        const workspaces = ctx.get ? ctx.get('workspaces') : undefined
-        const projectApi =
-          uiWorkspace && workspaces
-            ? {
-                pickDirectory: () => uiWorkspace.pickDirectory(),
-                listDirectory: (p) => uiWorkspace.listDirectory(p),
-                connectWorkspace: (id) => uiWorkspace.connectWorkspace(id),
-                openSession: (sid) => uiWorkspace.openSession(sid),
-                createDirectory: (path, name) => uiWorkspace.createDirectory(path, name),
-                createWorkspace: (path) => workspaces.create({ path }),
-                renameWorkspace: (id, title) => workspaces.rename(id, title),
-                openWorkspace: (id) => uiWorkspace.openWorkspace(id),
-              }
-            : null
+        const projectApi = createProjectApi(ctx)
         ctx.slots.inject('conversation.composer.dock', () =>
           ctx.slots.register(
             { name: 'conversation.composer.dock', id: 'z-shortdrama-steps', order: 10 },
@@ -2779,7 +3215,7 @@ window.__ModuleLoader__.load({
                     },
                     new AbortController().signal,
                   )
-                  if (activeSessionId && uiWorkspace) uiWorkspace.openSession(activeSessionId)
+                  if (activeSessionId) openConversation(projectApi, activeSessionId)
                 },              }),
           ),
         )
@@ -2813,7 +3249,7 @@ window.__ModuleLoader__.load({
               ...pageProps,
               projectApi,
               closePanel: () => ctx.layout.selectPanel(null),
-              openSession: (sid) => uiWorkspace && uiWorkspace.openSession(sid),
+              openSession: (sid) => openConversation(projectApi, sid),
               sendPrompt: (sessionId, text) =>
                 ctx.remote.session.prompt(
                   {
