@@ -86,5 +86,5 @@
 - 禁 8K / ultra detailed / 超高清 / maximum dynamic range——保持材质物理+胶片锚（元启录城堡版带过8K，K系不带）
 - 禁运镜词（dolly/pan/tracking/crane/whip）——静态图仅写运动痕迹（motion blur、speed streaks）
 - 禁抽象情绪词堆叠（氛围词≤1）
-- 禁负面laundry list——负向拳四拳制（风格拳/时代拳/水印拳/场景死亡点），总量8-14词
+- 禁负面laundry list——负向拳四拳制（风格拳/时代拳/水印拳/场景死亡点）+ 人物比例层，总量 8–20 词
 - 禁旧失败细节写进负向（负向≠失败记忆，负向=广谱失效类预埋）

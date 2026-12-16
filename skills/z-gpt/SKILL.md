@@ -72,7 +72,7 @@ description: "Z-GPT：GPT Image生图提示词统一入口（原「人设」「�
 
 **紧凑直出版（展示用）**：直出（无参考锚）时 REFERENCE ANCHORS 整块删除；七段固定骨架约 250 词；同一骨架可出角色对卡（只换标题/脸/衣三段）——「一骨架换角色」，承重句零删。**定位=视频框展示与无参考直出演示专用；生产正主=全量版**。
 
-**LibTV 执行参数**：Lib Image 2.5 Pro（产线正主，2.6 未实测不迁）+ **9:16 + 4K + 极致画质 max**。MJ 线选角照用 mj-v8.1（Style Image V8.1，count 只能 4、ratio 无 21:9）。
+**LibTV 执行参数**：Lib Image 2.5 Pro（产线正主，2.6 未实测不迁）+ **9:16 + 4K + 极致画质 max**。MJ 线选角照用 mj-v8.2（Style Image V8.2，count 只能 4、ratio 无 21:9）。
 
 ### 角色写法五法
 
@@ -311,7 +311,7 @@ Avoid: ghost texture, latent artifacts, hidden watermark-like marks, repeated mi
 
 ## Output Shape
 
-**双语输出（所有生图提示词分支）**：先给英文 Prompt 主稿，再给完整中文翻译（输出顺序：英文 Prompt → AVOID/NOT → 中文翻译）。中文翻译必须逐段覆盖英文 Prompt 与 AVOID/NOT，不摘要、不省略；标签、色号、参考锚点保留原样。诊断/迭代说明不是提示词，可只给中文。
+**双语输出（所有生图提示词分支）**：先给英文 Prompt 主稿，再给完整中文翻译（输出顺序：英文 Prompt → AVOID/NOT → 中文翻译）。中文翻译必须逐段覆盖英文 Prompt 与 AVOID/NOT，不摘要、不省略；标签、色号、参考锚点保留原样。诊断/迭代说明可只给中文，但其中的 Rewritten prompt 与 Avoid 仍出英文 + 完整中文翻译。
 
 ### 角色四宫格版
 
@@ -385,6 +385,9 @@ Rewritten prompt:
 
 Avoid:
 ...
+
+中文翻译：
+[Rewritten prompt 与 Avoid 的完整中文翻译]
 ```
 
 ## 质检清单
@@ -437,6 +440,7 @@ Avoid:
 
 ## Changelog
 
+- v5.8 (1217)：LibTV MJ 参数改 V8.2；诊断/迭代分支的 Rewritten prompt 与 Avoid 保留双语（诊断说明可只中文）。
 - v5.7 (1216)：把双语硬规则提到技能顶部，并在场景参考图版分支重复声明——场景版也不得只出英文。
 - v5.6 (1216)：Output Shape 三个生图分支示例都补上中文翻译块；场景版同样必须给中文翻译。
 - v5.5 (1216)：Output Shape 增加双语输出规则——所有生图提示词出英文主稿 + 完整中文翻译。
