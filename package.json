@@ -1,8 +1,8 @@
 {
   "name": "@local/z-shortdrama",
-  "version": "0.6.19",
+  "version": "0.6.20",
   "type": "module",
-  "description": "DSH 短剧产线面板：七步产线 + 三个门，把设定卡、参考图、锚定图、剧本、分镜、正片帧、CLIP 串成一条线",
+  "description": "DSH 短剧产线面板：七步产线 + 三个门，把设定卡、参考图、锚定图、分镜、正片帧、VFX特效、CLIP 串成一条线",
   "license": "MIT",
   "author": "INK-feng",
   "repository": {

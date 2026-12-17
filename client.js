@@ -7,7 +7,7 @@ window.__ModuleLoader__.load({
     const PANEL_KEY = 'z-shortdrama'
 
     // 侧栏状态条的七个进度点
-    const PIP_STEPS = ['script', 'character', 'mj', 'gpt', 'frame', 'vfx', 'board', 'clip']
+    const PIP_STEPS = ['script', 'character', 'mj', 'gpt', 'board', 'frame', 'vfx', 'clip']
     const progress = { step: null, listeners: new Set() }
     function setProgress(id) {
       progress.step = id
@@ -291,12 +291,29 @@ window.__ModuleLoader__.load({
         ],
       },
       {
-        id: 'frame',
+        id: 'board',
         no: '④',
+        name: '分镜',
+        skill: 'z-director-plus',
+        desc: '创建镜头调度',
+        label: '④ 分镜',
+        text: '执行 z-director-plus。剧本如下：',
+        options: [
+          {
+            label: '开始出分镜',
+            desc: '剧本拆成镜头表',
+            send: '执行 z-director-plus。剧本如下：',
+            input: true,
+          },
+        ],
+      },
+      {
+        id: 'frame',
+        no: '⑤',
         name: '正片帧',
         skill: 'z-gpt',
         desc: '分镜落成成片画面',
-        label: '④ 正片帧',
+        label: '⑤ 正片帧',
         text: '执行 z-gpt（出静帧）',
         options: [
           {
@@ -313,34 +330,17 @@ window.__ModuleLoader__.load({
       },
       {
         id: 'vfx',
-        no: '⑤',
+        no: '⑥',
         name: 'VFX特效',
         skill: 'z-mj',
         desc: '特效镜头预演',
-        label: '⑤ VFX特效',
+        label: '⑥ VFX特效',
         text: '执行 z-mj：出 VFX 画面',
         options: [
           {
             label: '特效镜头预演',
             desc: '先看特效成不成立',
             send: '执行 z-mj：出 VFX 画面',
-          },
-        ],
-      },
-      {
-        id: 'board',
-        no: '⑥',
-        name: '分镜',
-        skill: 'z-director-plus',
-        desc: '创建镜头调度',
-        label: '⑥ 分镜',
-        text: '执行 z-director-plus。剧本如下：',
-        options: [
-          {
-            label: '开始出分镜',
-            desc: '剧本拆成镜头表',
-            send: '执行 z-director-plus。剧本如下：',
-            input: true,
           },
         ],
       },
@@ -1150,7 +1150,7 @@ window.__ModuleLoader__.load({
             disabled: busy,
             onClick: () => {
               setProgress(step.id)
-              // ④ 剧本：只弹窗问有没有，不往对话里发指令
+              // ★ 剧本：只弹窗问有没有，不往对话里发指令
               if (step.id === 'script') {
                 if (openScriptStepRequest) openScriptStepRequest()
                 return
@@ -2742,7 +2742,7 @@ window.__ModuleLoader__.load({
 
       const startStep = async (step) => {
         setHint('')
-        // ④ 剧本：不往对话里发指令，弹窗问有没有剧本
+        // ★ 剧本：不往对话里发指令，弹窗问有没有剧本
         if (step.id === 'script') {
           if (openScriptStepRequest) {
             openScriptStepRequest(async () => {
@@ -3159,7 +3159,7 @@ window.__ModuleLoader__.load({
               },
             },
             h('div', null, '必经：四宫格 + 场景板；进 CLIP 前，分镜表 + 四宫格 + 场景板 三样必须齐。'),
-            h('div', { style: { marginTop: 4 } }, '默认顺序：角色档案 → 出图 → 四宫格 + 场景板 → 剧本 → 分镜 → CLIP'),
+            h('div', { style: { marginTop: 4 } }, '默认顺序：角色档案 → 参考 → 锚定（四宫格 + 场景板）→ 分镜 → 正片帧 → VFX特效 → CLIP'),
           ),
         ),
         importOpen
