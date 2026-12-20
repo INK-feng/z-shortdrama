@@ -1199,16 +1199,8 @@ window.__ModuleLoader__.load({
       const [stepInput, setStepInput] = React.useState(null)
       const [scriptStep, setScriptStep] = React.useState(null)
       const [choiceStep, setChoiceStep] = React.useState(null)
-      const [gateOpen, setGateOpen] = React.useState(false)
-      const [openPanelAfterNew, setOpenPanelAfterNew] = React.useState(false)
-      const wsHook = props.useWorkspaces
-      const allWorkspaces = wsHook ? wsHook((s) => s.items) : []
-      const registry = loadProjectRegistry()
-      const projectItems = (allWorkspaces || []).filter((w) => isOwnProject(w, registry))
       React.useEffect(() => {
         openNewProjectRequest = () => {
-          setGateOpen(false)
-          setOpenPanelAfterNew(false)
           setNewProjectOpen(true)
         }
         openStepInputRequest = (step, onDone) => setStepInput({ step, onDone })
@@ -1237,7 +1229,7 @@ window.__ModuleLoader__.load({
           'aria-pressed': isActive,
           onClick: () => {
             if (!isActive) {
-              setGateOpen(true)
+              if (props.openPanel) props.openPanel(PANEL_KEY)
               return
             }
             // 已打开：先让页面淡出，再真正关闭
@@ -1325,49 +1317,16 @@ window.__ModuleLoader__.load({
           : null,
       )
 
-      return gateOpen || newProjectOpen || stepInput || scriptStep || choiceStep
+      return newProjectOpen || stepInput || scriptStep || choiceStep
         ? h(
             React.Fragment,
             null,
             bar,
-            gateOpen
-              ? h(ProjectConfirmModal, {
-                  projects: projectItems,
-                  activeId: activeWorkspaceId,
-                  onClose: () => setGateOpen(false),
-                  onConfirm: (w) => {
-                    setGateOpen(false)
-                    activateProject(props.projectApi, w).catch(() => {})
-                    if (props.openPanel) props.openPanel(PANEL_KEY)
-                  },
-                  onNewProject: () => {
-                    setGateOpen(false)
-                    setOpenPanelAfterNew(true)
-                    setNewProjectOpen(true)
-                  },
-                  onEnterPanel: () => {
-                    setGateOpen(false)
-                    if (props.openPanel) props.openPanel(PANEL_KEY)
-                  },
-                })
-              : null,
             newProjectOpen
               ? h(NewProjectModal, {
                   api: props.projectApi,
-                  onClose: () => {
-                    setNewProjectOpen(false)
-                    if (openPanelAfterNew) {
-                      setOpenPanelAfterNew(false)
-                      setGateOpen(true)
-                    }
-                  },
-                  onDone: () => {
-                    setNewProjectOpen(false)
-                    if (openPanelAfterNew) {
-                      setOpenPanelAfterNew(false)
-                      if (props.openPanel) props.openPanel(PANEL_KEY)
-                    }
-                  },
+                  onClose: () => setNewProjectOpen(false),
+                  onDone: () => setNewProjectOpen(false),
                 })
               : null,
             stepInput
