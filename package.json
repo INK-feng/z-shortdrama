@@ -1,6 +1,6 @@
 {
   "name": "@local/z-shortdrama",
-  "version": "0.6.22",
+  "version": "0.6.23",
   "type": "module",
   "description": "DSH 短剧产线面板：七步产线 + 三个门 + 独立剧情模块，把设定卡、参考图、锚定图、分镜、正片帧、VFX特效、CLIP 串成一条线",
   "license": "MIT",
