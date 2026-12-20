@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Fantasist AIGC",
-    "description": "Chains six skills into one pipeline: character profile (concepts → design sheet → bio), reference pass, four-grid plus scene plate, storyboard, final frames, VFX previs, CLIP prompts.",
+    "description": "Chains six production skills into one pipeline: character profile (concepts → design sheet → bio), reference pass, four-grid plus scene plate, storyboard, final frames, VFX previs, CLIP prompts. Also includes the standalone story module z-story (eight-stage story co-creation), which hands off to project preparation.",
     "detail": "docs/DETAIL.md"
   }
 }

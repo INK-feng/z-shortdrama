@@ -370,8 +370,8 @@ window.__ModuleLoader__.load({
       },
       {
         title: '项目筹备',
-        hint: '把资料整理成能用的设定',
-        text: '项目筹备：我把资料发你，帮我梳理成能用的设定。',
+        hint: '把资料整理成能用的设定（含剧情模块产出）',
+        text: '项目筹备：我把资料发你，帮我梳理成能用的设定。项目里如有剧情模块产出的 剧本/故事卡.md、剧本/分场剧本.md，先读这两份文件，再按项目筹备逻辑一起梳理。',
       },
       {
         title: '剧本拆解',
@@ -379,6 +379,12 @@ window.__ModuleLoader__.load({
         text: '剧本拆解：把剧本整理成人物设定和场景文字设定。',
       },
     ]
+
+    const STORY_MODULE = {
+      title: '剧情模块',
+      hint: '剧作共创 · 自动挡（独立运行，跑完按项目筹备逻辑走）',
+      text: '执行 z-story（剧作共创·八段式）。完成后，把故事卡写入 剧本/故事卡.md，把分场剧本写入 剧本/分场剧本.md；停在这里，并提示用户下一步从「项目筹备」入口按项目筹备逻辑继续。',
+    }
 
     // 新建项目时自动创建的子文件夹
     const PROJECT_FOLDERS = ['剧本', '档案', '资产', '分镜', 'CLIP']
@@ -1142,6 +1148,16 @@ window.__ModuleLoader__.load({
           },
         },
         h('span', { style: { fontSize: 12, opacity: 0.75, marginRight: 2 } }, '幻想家'),
+        h(StepPill, {
+          key: 'story-module',
+          label: '剧情模块',
+          text: STORY_MODULE.text,
+          disabled: busy,
+          onClick: () => {
+            if (busy) return
+            send(STORY_MODULE.text)
+          },
+        }),
         ...STEPS.map((step) =>
           h(StepPill, {
             key: step.id,
@@ -3121,7 +3137,35 @@ window.__ModuleLoader__.load({
               )
             }),
           ),
-          // 六步
+          // 独立剧情模块（不占七步）
+          h(
+            'button',
+            {
+              type: 'button',
+              onClick: () => startGate(STORY_MODULE),
+              title: STORY_MODULE.text,
+              style: {
+                display: 'block',
+                width: '100%',
+                textAlign: 'left',
+                padding: '11px 13px',
+                marginBottom: 28,
+                borderRadius: 10,
+                border: '1px solid var(--dsw-alias-border-l1)',
+                background: 'var(--dsw-alias-bg-layer-2)',
+                color: 'var(--dsw-alias-label-primary)',
+                cursor: 'pointer',
+                font: 'inherit',
+              },
+            },
+            h('div', { style: { fontSize: 12.5, fontWeight: 600, marginBottom: 4 } }, STORY_MODULE.title),
+            h(
+              'div',
+              { style: { fontSize: 11.5, lineHeight: 1.6, color: 'var(--dsw-alias-label-secondary)' } },
+              STORY_MODULE.hint,
+            ),
+          ),
+          // 七步产线
           hint
             ? h(
                 'div',
